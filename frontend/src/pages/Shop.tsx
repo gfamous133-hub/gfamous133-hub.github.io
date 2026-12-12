@@ -25,6 +25,9 @@ interface MineralListing {
   whatsapp?: string;
   imageUrls?: string[];
   sellerName?: string;
+  sellerUid?: string;
+  sellerOnline?: boolean;
+  sellerLastSeenAt?: string | Date | null;
   sellerVerificationStatus?: "unverified" | "verified";
   createdAt?: string;
 }
@@ -213,6 +216,18 @@ const Shop = () => {
   useEffect(() => {
     void fetchListings();
   }, [fetchListings]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const sendHeartbeat = () => {
+      void axiosClient.post("/marketplace-presence/heartbeat").catch((heartbeatError) => {
+        console.warn("Marketplace presence heartbeat failed:", heartbeatError);
+      });
+    };
+    sendHeartbeat();
+    const heartbeatTimer = window.setInterval(sendHeartbeat, 30000);
+    return () => window.clearInterval(heartbeatTimer);
+  }, [isAuthenticated]);
 
   const requestDeviceLocation = (
     onSuccess: (position: { latitude: number; longitude: number }) => void,
@@ -1054,6 +1069,13 @@ const Shop = () => {
 
                 <div style={{ padding: "15px" }}>
                   <h3>{listing.mineralType}</h3>
+                  <p style={{ color: listing.sellerOnline ? "#16803c" : "#777", fontWeight: 700, fontSize: "0.88rem", margin: "4px 0 8px" }} aria-label="Seller availability">
+                    {listing.sellerOnline
+                      ? (language === "sw" ? "● Muuzaji yupo mtandaoni" : "● Seller online")
+                      : (language === "sw"
+                        ? `○ Muuzaji hayupo mtandaoni${listing.sellerLastSeenAt ? ` · Alionekana ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : ""}`
+                        : `○ Seller offline${listing.sellerLastSeenAt ? ` · Last seen ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : ""}`)}
+                  </p>
                   <p style={{ color: "#8a641c", fontWeight: 600, fontSize: "0.9rem" }}>
                     {language === "sw"
                       ? "Muuzaji: hajathibitishwa na GFAMOUS"
