@@ -703,17 +703,37 @@ const Shop = () => {
 
   const handleCreateOrder = async (listing: MineralListing) => {
     const listingId = listing._id || listing.id;
-    if (!listingId) return;
-    if (!isAuthenticated) { requireAuth(); return; }
-    const initialMessage = window.prompt(language === "sw" ? "Andika ujumbe wa kwanza kwa muuzaji:" : "Write your first in-app message to the seller:");
-    if (initialMessage === null) return;
+    if (!listingId) {
+      window.alert(language === "sw" ? "Tangazo hili halina kitambulisho halali." : "This listing has no valid ID.");
+      return;
+    }
+    if (!isAuthenticated) {
+      requireAuth();
+      return;
+    }
+
     try {
-      const response = await axiosClient.post("/marketplace-orders", { listingId, message: initialMessage.trim() });
-      window.alert(language === "sw" ? "Ombi limetumwa. Fungua My orders kuendelea na mazungumzo ndani ya GFAMOUS." : "Request sent. Open My orders to continue the conversation inside GFAMOUS.");
-      if (response.data?.orderId) window.location.href = `${import.meta.env.BASE_URL}orders`;
+      // Do not use window.prompt: some mobile/Pi Browser environments suppress
+      // native prompt dialogs. Create the request with a safe default message,
+      // then let the buyer continue typing in the in-app conversation.
+      const response = await axiosClient.post("/marketplace-orders", {
+        listingId,
+        message: "",
+      });
+      if (response.data?.orderId) {
+        window.location.assign(`${import.meta.env.BASE_URL}orders`);
+        return;
+      }
+      window.alert(language === "sw" ? "Ombi limetumwa. Fungua My orders kuendelea na mazungumzo." : "Request sent. Open My orders to continue the conversation.");
     } catch (err: any) {
+      // If an active request already exists, take the buyer to My orders
+      // instead of leaving them stuck on the listing page.
+      if (err?.response?.status === 409 && err?.response?.data?.orderId) {
+        window.location.assign(`${import.meta.env.BASE_URL}orders`);
+        return;
+      }
       console.error("Create in-app order failed:", err);
-      window.alert(err?.response?.data?.error || (language === "sw" ? "Imeshindikana kutuma ombi." : "Could not send order request."));
+      window.alert(err?.response?.data?.error || (language === "sw" ? "Imeshindikana kufungua mazungumzo. Jaribu tena." : "Could not open the conversation. Please try again."));
     }
   };
 
