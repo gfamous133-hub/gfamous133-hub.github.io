@@ -639,7 +639,7 @@ const Shop = () => {
       "",
       "Bonyeza OK kutuma au Cancel kurudi kurekebisha."
     ];
-    if (!window.confirm(reviewLines.join("\\n"))) return;
+    if (!window.confirm(reviewLines.join("\n"))) return;
 
     setIsSubmitting(true);
 
