@@ -42,7 +42,26 @@ export default function mountMineralListingEndpoints(router: Router) {
         .sort({ createdAt: -1 })
         .toArray();
 
-      return res.status(200).json({ listings });
+      const users = req.app.locals.userCollection;
+      const presence = req.app.locals.marketplacePresenceCollection;
+      const enrichedListings = await Promise.all(
+        listings.map(async (listing: any) => {
+          if (!users || !presence || !listing.sellerId) return listing;
+          let seller: any = null;
+          try {
+            seller = await users.findOne({ _id: listing.sellerId }, { projection: { uid: 1 } });
+          } catch {
+            seller = null;
+          }
+          if (!seller?.uid) return { ...listing, sellerOnline: false, sellerLastSeenAt: null };
+          const record = await presence.findOne({ uid: seller.uid }, { projection: { lastSeenAt: 1 } });
+          const lastSeenAt = record?.lastSeenAt ? new Date(record.lastSeenAt) : null;
+          const sellerOnline = !!lastSeenAt && Date.now() - lastSeenAt.getTime() <= 90000;
+          return { ...listing, sellerUid: seller.uid, sellerOnline, sellerLastSeenAt: lastSeenAt };
+        })
+      );
+
+      return res.status(200).json({ listings: enrichedListings });
     } catch (error) {
       console.error("Error loading mineral listings:", error);
       return res.status(500).json({ error: "Failed to load listings" });
