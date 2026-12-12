@@ -619,6 +619,28 @@ const Shop = () => {
       }
     }
 
+    // Show a final review so sellers can catch incorrect location, weight,
+    // price or currency before a listing is sent to moderation.
+    const reviewLines = [
+      "HAKIKI TANGAZO KABLA YA KUTUMA / REVIEW BEFORE SUBMITTING",
+      "",
+      `Madini / Mineral: ${form.mineralType.trim()}`,
+      `Maelezo / Description: ${form.description.trim()}`,
+      `Eneo / Location: ${form.location.trim()}`,
+      `Uzito / Weight: ${weight} ${form.weightUnit}`,
+      `Bei / Asking price: ${price.toLocaleString()} ${form.currency}`,
+      `Simu / Contact: ${form.phone.trim()}`,
+      `WhatsApp: ${form.whatsapp.trim()}`,
+      `Picha / Images: ${selectedFiles.length + existingImageUrls.length}`,
+      "",
+      form.currency === "PI"
+        ? "TAHADHARI: Bei ya Pi ni taarifa ya bei tu. Malipo ya Pi bado hayajawezeshwa kwenye GFAMOUS."
+        : "Hakikisha taarifa zote ni sahihi. Tangazo litaingia kwenye ukaguzi wa admin.",
+      "",
+      "Bonyeza OK kutuma au Cancel kurudi kurekebisha."
+    ];
+    if (!window.confirm(reviewLines.join("\\n"))) return;
+
     setIsSubmitting(true);
 
     let currentStage = "kupakia picha kutoka Gallery";
