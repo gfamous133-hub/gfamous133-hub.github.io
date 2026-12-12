@@ -664,6 +664,22 @@ const Shop = () => {
   };
 
 
+  const handleCreateOrder = async (listing: MineralListing) => {
+    const listingId = listing._id || listing.id;
+    if (!listingId) return;
+    if (!isAuthenticated) { requireAuth(); return; }
+    const initialMessage = window.prompt(language === "sw" ? "Andika ujumbe wa kwanza kwa muuzaji:" : "Write your first in-app message to the seller:");
+    if (initialMessage === null) return;
+    try {
+      const response = await axiosClient.post("/marketplace-orders", { listingId, message: initialMessage.trim() });
+      window.alert(language === "sw" ? "Ombi limetumwa. Fungua My orders kuendelea na mazungumzo ndani ya GFAMOUS." : "Request sent. Open My orders to continue the conversation inside GFAMOUS.");
+      if (response.data?.orderId) window.location.href = `${import.meta.env.BASE_URL}orders`;
+    } catch (err: any) {
+      console.error("Create in-app order failed:", err);
+      window.alert(err?.response?.data?.error || (language === "sw" ? "Imeshindikana kutuma ombi." : "Could not send order request."));
+    }
+  };
+
   const handleInspectionRequest = async (listing: MineralListing) => {
     const listingId = listing._id || listing.id;
     if (!listingId) return;
@@ -1077,6 +1093,9 @@ const Shop = () => {
                     <strong>WhatsApp:</strong> {listing.whatsapp || listing.phone || listing.contact || "—"}
                   </p>
 
+                  <button type="button" onClick={() => void handleCreateOrder(listing)} style={{ ...buttonStyle, background: "#b8860b", marginTop: "10px", width: "100%" }}>
+                    {language === "sw" ? "Tuma ombi la biashara ndani ya GFAMOUS" : "Request this mineral inside GFAMOUS"}
+                  </button>
                   <button
                     type="button"
                     onClick={() => void handleReport(listing)}
