@@ -25,6 +25,7 @@ interface MineralListing {
   whatsapp?: string;
   imageUrls?: string[];
   sellerName?: string;
+  sellerVerificationStatus?: "unverified" | "verified";
   createdAt?: string;
 }
 
@@ -1037,6 +1038,21 @@ const Shop = () => {
 
                 <div style={{ padding: "15px" }}>
                   <h3>{listing.mineralType}</h3>
+                  <p style={{ color: "#8a641c", fontWeight: 600, fontSize: "0.9rem" }}>
+                    {language === "sw"
+                      ? "Muuzaji: hajathibitishwa na GFAMOUS"
+                      : language === "fr"
+                        ? "Vendeur : non vérifié par GFAMOUS"
+                        : language === "ar"
+                          ? "البائع: لم يتم التحقق منه بواسطة GFAMOUS"
+                          : language === "zh"
+                            ? "卖家：GFAMOUS 尚未核实"
+                            : language === "es"
+                              ? "Vendedor: no verificado por GFAMOUS"
+                              : language === "pt"
+                                ? "Vendedor: não verificado pela GFAMOUS"
+                                : "Seller: not verified by GFAMOUS"}
+                  </p>
                   <p>{listing.description}</p>
 
                   <p>
