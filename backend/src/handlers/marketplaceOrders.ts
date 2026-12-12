@@ -74,13 +74,24 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
       };
       const result = await orders.insertOne(order);
       const initialMessage = message || "I am interested in this mineral listing. Please contact me through this in-app conversation.";
-      await messages.insertOne({
-        orderId: result.insertedId,
-        senderUid: user.uid,
-        senderUsername: user.username,
-        body: initialMessage,
-        createdAt: now,
-      });
+      await messages.insertMany([
+        {
+          orderId: result.insertedId,
+          senderUid: user.uid,
+          senderUsername: user.username,
+          body: initialMessage,
+          messageType: "user",
+          createdAt: now,
+        },
+        {
+          orderId: result.insertedId,
+          senderUid: "system",
+          senderUsername: "GFAMOUS Assistant",
+          body: "Karibu GFAMOUS! Ombi lako limehifadhiwa. Muuzaji akipatikana ataweza kukujibu hapa ndani ya GFAMOUS. Welcome! Your request is saved. The seller can reply here when available.",
+          messageType: "system",
+          createdAt: new Date(now.getTime() + 1),
+        },
+      ]);
       return res.status(201).json({ message: "In-app order request created", orderId: result.insertedId, status: "requested" });
     } catch (error) {
       console.error("Create marketplace order failed:", error);
