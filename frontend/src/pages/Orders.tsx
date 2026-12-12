@@ -13,7 +13,7 @@ type Order = {
   status: string;
   updatedAt: string;
 };
-type Message = { _id: string; senderUid: string; senderUsername: string; body: string; createdAt: string };
+type Message = { _id: string; senderUid: string; senderUsername: string; body: string; createdAt: string; messageType?: "user" | "system" };
 
 const panel: React.CSSProperties = { border: "1px solid #d8aa35", borderRadius: 10, padding: 16, marginBottom: 14, background: "#fff" };
 const button: React.CSSProperties = { background: "#10213b", color: "#fff", border: 0, borderRadius: 7, padding: "10px 14px", cursor: "pointer" };
@@ -36,6 +36,32 @@ export default function OrdersPage() {
   }, [isAuthenticated]);
 
   useEffect(() => { void loadOrders(); }, [loadOrders]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const heartbeat = () => {
+      void axiosClient.post("/marketplace-presence/heartbeat").catch(() => undefined);
+    };
+    heartbeat();
+    const timer = window.setInterval(heartbeat, 30000);
+    return () => window.clearInterval(timer);
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const refresh = async () => {
+      void loadOrders();
+      if (!selected) return;
+      try {
+        const response = await axiosClient.get(`/marketplace-orders/${selected._id}/messages`);
+        setMessages(Array.isArray(response.data?.messages) ? response.data.messages : []);
+      } catch {
+        // Keep the last successfully loaded conversation visible during temporary network loss.
+      }
+    };
+    const timer = window.setInterval(() => { void refresh(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [isAuthenticated, loadOrders, selected]);
 
   const openConversation = async (order: Order) => {
     setSelected(order);
@@ -65,8 +91,7 @@ export default function OrdersPage() {
     try {
       await axiosClient.patch(`/marketplace-orders/${selected._id}/status`, { status });
       await loadOrders();
-      const updated = orders.find((item) => item._id === selected._id);
-      if (updated) setSelected({ ...updated, status });
+      setSelected((current) => current && current._id === selected._id ? { ...current, status } : current);
     } catch (e: any) { setError(e?.response?.data?.error || "Order update failed"); }
     finally { setBusy(false); }
   };
@@ -91,7 +116,7 @@ export default function OrdersPage() {
         {!selected ? <p>Select an order request to open its in-app conversation.</p> : <>
           <p><strong>{selected.listingSnapshot?.mineralType}</strong> · {selected.status}</p>
           <div style={{ maxHeight: 380, overflowY: "auto", background: "#f7f7f7", padding: 10, borderRadius: 8 }}>
-            {messages.map((message) => <div key={message._id} style={{ margin: "8px 0", padding: 10, background: message.senderUid === user?.uid ? "#fff1c7" : "#fff", borderRadius: 8 }}>
+            {messages.map((message) => <div key={message._id} style={{ margin: "8px 0", padding: 10, background: message.messageType === "system" ? "#edf2f7" : message.senderUid === user?.uid ? "#fff1c7" : "#fff", borderRadius: 8, border: message.messageType === "system" ? "1px solid #d8aa35" : "1px solid #eee" }}>
               <strong>{message.senderUsername}</strong><p style={{ margin: "5px 0" }}>{message.body}</p><small>{new Date(message.createdAt).toLocaleString()}</small>
             </div>)}
           </div>
