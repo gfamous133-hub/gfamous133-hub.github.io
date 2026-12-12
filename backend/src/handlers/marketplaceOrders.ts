@@ -25,13 +25,24 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
 
       const listing = await listings.findOne({ _id: new ObjectId(listingId), status: "approved" });
       if (!listing) return res.status(404).json({ error: "Approved listing not found" });
-      const sellerId = listing.sellerId;
       const users = req.app.locals.userCollection;
       const messages = req.app.locals.orderMessageCollection;
-      if (!sellerId || !users || !messages) return res.status(503).json({ error: "Chat service unavailable" });
-      let seller;
+      if (!users || !messages) return res.status(503).json({ error: "Chat service unavailable" });
+
+      // Prefer the stable Pi UID stored on newer listings. For older listings,
+      // normalize the serialized sellerId string back to MongoDB ObjectId.
+      let seller: any = null;
       try {
-        seller = await users.findOne({ _id: sellerId });
+        if (listing.sellerUid) {
+          seller = await users.findOne({ uid: String(listing.sellerUid) });
+        }
+        if (!seller?.uid && listing.sellerId) {
+          const rawSellerId = String(listing.sellerId);
+          const sellerObjectId = listing.sellerId instanceof ObjectId
+            ? listing.sellerId
+            : ObjectId.isValid(rawSellerId) ? new ObjectId(rawSellerId) : null;
+          if (sellerObjectId) seller = await users.findOne({ _id: sellerObjectId });
+        }
       } catch {
         seller = null;
       }
@@ -39,6 +50,7 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
       if (seller.uid === user.uid) {
         return res.status(400).json({ error: "You cannot request your own listing" });
       }
+      const sellerId = seller._id;
 
       const existing = await orders.findOne({
         listingId: new ObjectId(listingId),
