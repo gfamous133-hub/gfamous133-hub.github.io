@@ -1,5 +1,5 @@
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { axiosClient } from "../lib/axiosClient";
 import type { AuthResult, PaymentDTO, User } from "../types/pi";
 
@@ -12,6 +12,22 @@ export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
   const [showSignIn, setShowSignIn] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Each page may mount its own auth hook; restore identity from the shared server session.
+  useEffect(() => {
+    let active = true;
+    axiosClient.get("/user/me")
+      .then((response) => {
+        const restoredUser = response.data?.user;
+        if (active && restoredUser?.uid && restoredUser?.username && Array.isArray(restoredUser.roles)) {
+          setUser(restoredUser);
+        }
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      });
+    return () => { active = false; };
+  }, []);
 
   const onIncompletePaymentFound = useCallback(
     async (payment: PaymentDTO) => {
