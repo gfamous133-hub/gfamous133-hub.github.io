@@ -1116,7 +1116,7 @@ const Shop = () => {
                   </p>
 
                   <button type="button" onClick={() => void handleCreateOrder(listing)} style={{ ...buttonStyle, background: "#b8860b", marginTop: "10px", width: "100%" }}>
-                    {language === "sw" ? "Tuma ombi la biashara ndani ya GFAMOUS" : "Request this mineral inside GFAMOUS"}
+                    {language === "sw" ? "Chat na muuzaji ndani ya GFAMOUS" : language === "fr" ? "Discuter avec le vendeur" : language === "ar" ? "محادثة البائع داخل GFAMOUS" : language === "zh" ? "在 GFAMOUS 联系卖家" : language === "es" ? "Chatear con el vendedor" : language === "pt" ? "Conversar com o vendedor" : "Chat with seller inside GFAMOUS"}
                   </button>
                   <button
                     type="button"
