@@ -46,10 +46,21 @@ export default function mountMineralListingEndpoints(router: Router) {
       const presence = req.app.locals.marketplacePresenceCollection;
       const enrichedListings = await Promise.all(
         listings.map(async (listing: any) => {
-          if (!users || !presence || !listing.sellerId) return listing;
+          if (!users || !presence || (!listing.sellerUid && !listing.sellerId)) return listing;
           let seller: any = null;
           try {
-            seller = await users.findOne({ _id: listing.sellerId }, { projection: { uid: 1 } });
+            if (listing.sellerUid) {
+              seller = await users.findOne({ uid: String(listing.sellerUid) }, { projection: { uid: 1 } });
+            }
+            if (!seller?.uid && listing.sellerId) {
+              const rawSellerId = String(listing.sellerId);
+              const sellerObjectId = listing.sellerId instanceof ObjectId
+                ? listing.sellerId
+                : ObjectId.isValid(rawSellerId) ? new ObjectId(rawSellerId) : null;
+              if (sellerObjectId) {
+                seller = await users.findOne({ _id: sellerObjectId }, { projection: { uid: 1 } });
+              }
+            }
           } catch {
             seller = null;
           }
@@ -326,7 +337,10 @@ export default function mountMineralListingEndpoints(router: Router) {
         req.body.longitude !== undefined ? Number(req.body.longitude) : undefined;
 
       const listing = {
+        // Store the stable Pi UID as well as the MongoDB ID. Express sessions
+        // serialize ObjectId values as strings, so UID avoids legacy ID type mismatches.
         sellerId: user._id,
+        sellerUid: user.uid,
         sellerUsername: user.username,
         sellerVerificationStatus: "unverified",
         mineralType: String(mineralType).trim(),
