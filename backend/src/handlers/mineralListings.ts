@@ -304,6 +304,7 @@ export default function mountMineralListingEndpoints(router: Router) {
       const listing = {
         sellerId: user._id,
         sellerUsername: user.username,
+        sellerVerificationStatus: "unverified",
         mineralType: String(mineralType).trim(),
         description: String(description).trim(),
         location: String(location).trim(),
