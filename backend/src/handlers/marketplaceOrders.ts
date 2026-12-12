@@ -25,8 +25,18 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
 
       const listing = await listings.findOne({ _id: new ObjectId(listingId), status: "approved" });
       if (!listing) return res.status(404).json({ error: "Approved listing not found" });
-      const sellerId = String(listing.sellerId || listing.sellerUid || "");
-      if (!sellerId || sellerId === String(user.uid) || sellerId === String(user._id)) {
+      const sellerId = listing.sellerId;
+      const users = req.app.locals.userCollection;
+      const messages = req.app.locals.orderMessageCollection;
+      if (!sellerId || !users || !messages) return res.status(503).json({ error: "Chat service unavailable" });
+      let seller;
+      try {
+        seller = await users.findOne({ _id: sellerId });
+      } catch {
+        seller = null;
+      }
+      if (!seller?.uid) return res.status(409).json({ error: "Seller account is unavailable for in-app chat" });
+      if (seller.uid === user.uid) {
         return res.status(400).json({ error: "You cannot request your own listing" });
       }
 
@@ -52,9 +62,9 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
         buyerId: user._id,
         buyerUid: user.uid,
         buyerUsername: user.username,
-        sellerId: listing.sellerId || null,
-        sellerUid: sellerId,
-        sellerUsername: listing.sellerUsername || listing.sellerName || "Seller",
+        sellerId,
+        sellerUid: seller.uid,
+        sellerUsername: seller.username || listing.sellerUsername || listing.sellerName || "Seller",
         status: "requested" as OrderStatus,
         paymentStatus: "not_started",
         paymentProvider: "pi",
@@ -64,16 +74,13 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
       };
       const result = await orders.insertOne(order);
       const initialMessage = message || "I am interested in this mineral listing. Please contact me through this in-app conversation.";
-      const messages = req.app.locals.orderMessageCollection;
-      if (messages) {
-        await messages.insertOne({
-          orderId: result.insertedId,
-          senderUid: user.uid,
-          senderUsername: user.username,
-          body: initialMessage,
-          createdAt: now,
-        });
-      }
+      await messages.insertOne({
+        orderId: result.insertedId,
+        senderUid: user.uid,
+        senderUsername: user.username,
+        body: initialMessage,
+        createdAt: now,
+      });
       return res.status(201).json({ message: "In-app order request created", orderId: result.insertedId, status: "requested" });
     } catch (error) {
       console.error("Create marketplace order failed:", error);
