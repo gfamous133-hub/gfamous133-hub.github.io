@@ -1,10 +1,10 @@
 {
-  "name": "app-platform-demo-backend",
+  "name": "gfamous-mineral-market-backend",
   "version": "1.0.0",
   "license": "MIT",
-  "description": "A demo app to showcase usage of the Pi App Platform.",
+  "description": "GFAMOUS Mineral Market API for mineral listings, moderation, seller contact, and Pi authentication.",
   "author": {
-    "name": "Pi Core Team"
+    "name": "GFAMOUS"
   },
   "scripts": {
     "build": "tsc",
