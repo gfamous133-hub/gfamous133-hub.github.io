@@ -42,7 +42,26 @@ export default function mountMineralListingEndpoints(router: Router) {
         .sort({ createdAt: -1 })
         .toArray();
 
-      return res.status(200).json({ listings });
+      const users = req.app.locals.userCollection;
+      const presence = req.app.locals.marketplacePresenceCollection;
+      const enrichedListings = await Promise.all(
+        listings.map(async (listing: any) => {
+          if (!users || !presence || !listing.sellerId) return listing;
+          let seller: any = null;
+          try {
+            seller = await users.findOne({ _id: listing.sellerId }, { projection: { uid: 1 } });
+          } catch {
+            seller = null;
+          }
+          if (!seller?.uid) return { ...listing, sellerOnline: false, sellerLastSeenAt: null };
+          const record = await presence.findOne({ uid: seller.uid }, { projection: { lastSeenAt: 1 } });
+          const lastSeenAt = record?.lastSeenAt ? new Date(record.lastSeenAt) : null;
+          const sellerOnline = !!lastSeenAt && Date.now() - lastSeenAt.getTime() <= 90000;
+          return { ...listing, sellerUid: seller.uid, sellerOnline, sellerLastSeenAt: lastSeenAt };
+        })
+      );
+
+      return res.status(200).json({ listings: enrichedListings });
     } catch (error) {
       console.error("Error loading mineral listings:", error);
       return res.status(500).json({ error: "Failed to load listings" });
@@ -301,14 +320,20 @@ export default function mountMineralListingEndpoints(router: Router) {
         });
       }
 
+      const latitude =
+        req.body.latitude !== undefined ? Number(req.body.latitude) : undefined;
+      const longitude =
+        req.body.longitude !== undefined ? Number(req.body.longitude) : undefined;
+
       const listing = {
         sellerId: user._id,
         sellerUsername: user.username,
+        sellerVerificationStatus: "unverified",
         mineralType: String(mineralType).trim(),
         description: String(description).trim(),
         location: String(location).trim(),
-        ...(req.body.latitude !== undefined && req.body.longitude !== undefined
-          ? { latitude: Number(req.body.latitude), longitude: Number(req.body.longitude) }
+        ...(latitude !== undefined && longitude !== undefined
+          ? { latitude, longitude }
           : {}),
         weight: Number(weight),
         weightUnit: String(weightUnit),
@@ -324,9 +349,15 @@ export default function mountMineralListingEndpoints(router: Router) {
       };
 
       if (
-        (req.body.latitude !== undefined || req.body.longitude !== undefined) &&
-        (!Number.isFinite(listing.latitude) || listing.latitude < -90 || listing.latitude > 90 ||
-          !Number.isFinite(listing.longitude) || listing.longitude < -180 || listing.longitude > 180)
+        (latitude !== undefined || longitude !== undefined) &&
+        (latitude === undefined ||
+          longitude === undefined ||
+          !Number.isFinite(latitude) ||
+          latitude < -90 ||
+          latitude > 90 ||
+          !Number.isFinite(longitude) ||
+          longitude < -180 ||
+          longitude > 180)
       ) {
         return res.status(400).json({ error: "GPS coordinates are invalid" });
       }

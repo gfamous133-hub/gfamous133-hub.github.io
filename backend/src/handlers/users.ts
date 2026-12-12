@@ -4,6 +4,21 @@ import platformAPIClient from "../services/platformAPIClient";
 import env from "../environments";
 
 export default function mountUserEndpoints(router: Router) {
+  // Restore the verified Pi identity from the server-side session after navigation/reload.
+  router.get("/me", async (req, res) => {
+    const user = req.session.currentUser;
+    if (!user?.uid || !user?.username) {
+      return res.status(401).json({ error: "not_authenticated", message: "Please sign in with Pi" });
+    }
+    return res.status(200).json({
+      user: {
+        uid: user.uid,
+        username: user.username,
+        roles: Array.isArray(user.roles) ? user.roles : [],
+      },
+    });
+  });
+
   router.post("/signin", async (req, res) => {
     const auth = req.body?.authResult;
     const userCollection = req.app.locals.userCollection;

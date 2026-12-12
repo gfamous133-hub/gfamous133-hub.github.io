@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router-dom";
 import Shop from "./pages/Shop";
 import EngagementTasksPage from "./pages/EngagementTasksPage.tsx";
 import AdminDashboard from "./pages/AdminDashboard";
+import OrdersPage from "./pages/Orders";
 
 export const router = createBrowserRouter(
   [
@@ -13,6 +14,10 @@ export const router = createBrowserRouter(
     {
       path: "/engagement-tasks",
       element: <EngagementTasksPage />,
+    },
+    {
+      path: "/orders",
+      element: <OrdersPage />,
     },
     {
       path: "/admin",

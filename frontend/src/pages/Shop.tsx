@@ -25,6 +25,10 @@ interface MineralListing {
   whatsapp?: string;
   imageUrls?: string[];
   sellerName?: string;
+  sellerUid?: string;
+  sellerOnline?: boolean;
+  sellerLastSeenAt?: string | Date | null;
+  sellerVerificationStatus?: "unverified" | "verified";
   createdAt?: string;
 }
 
@@ -212,6 +216,18 @@ const Shop = () => {
   useEffect(() => {
     void fetchListings();
   }, [fetchListings]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const sendHeartbeat = () => {
+      void axiosClient.post("/marketplace-presence/heartbeat").catch((heartbeatError) => {
+        console.warn("Marketplace presence heartbeat failed:", heartbeatError);
+      });
+    };
+    sendHeartbeat();
+    const heartbeatTimer = window.setInterval(sendHeartbeat, 30000);
+    return () => window.clearInterval(heartbeatTimer);
+  }, [isAuthenticated]);
 
   const requestDeviceLocation = (
     onSuccess: (position: { latitude: number; longitude: number }) => void,
@@ -663,6 +679,22 @@ const Shop = () => {
   };
 
 
+  const handleCreateOrder = async (listing: MineralListing) => {
+    const listingId = listing._id || listing.id;
+    if (!listingId) return;
+    if (!isAuthenticated) { requireAuth(); return; }
+    const initialMessage = window.prompt(language === "sw" ? "Andika ujumbe wa kwanza kwa muuzaji:" : "Write your first in-app message to the seller:");
+    if (initialMessage === null) return;
+    try {
+      const response = await axiosClient.post("/marketplace-orders", { listingId, message: initialMessage.trim() });
+      window.alert(language === "sw" ? "Ombi limetumwa. Fungua My orders kuendelea na mazungumzo ndani ya GFAMOUS." : "Request sent. Open My orders to continue the conversation inside GFAMOUS.");
+      if (response.data?.orderId) window.location.href = `${import.meta.env.BASE_URL}orders`;
+    } catch (err: any) {
+      console.error("Create in-app order failed:", err);
+      window.alert(err?.response?.data?.error || (language === "sw" ? "Imeshindikana kutuma ombi." : "Could not send order request."));
+    }
+  };
+
   const handleInspectionRequest = async (listing: MineralListing) => {
     const listingId = listing._id || listing.id;
     if (!listingId) return;
@@ -1037,6 +1069,28 @@ const Shop = () => {
 
                 <div style={{ padding: "15px" }}>
                   <h3>{listing.mineralType}</h3>
+                  <p style={{ color: listing.sellerOnline ? "#16803c" : "#777", fontWeight: 700, fontSize: "0.88rem", margin: "4px 0 8px" }} aria-label="Seller availability">
+                    {listing.sellerOnline
+                      ? (language === "sw" ? "● Muuzaji yupo mtandaoni" : "● Seller online")
+                      : (language === "sw"
+                        ? `○ Muuzaji hayupo mtandaoni${listing.sellerLastSeenAt ? ` · Alionekana ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : ""}`
+                        : `○ Seller offline${listing.sellerLastSeenAt ? ` · Last seen ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : ""}`)}
+                  </p>
+                  <p style={{ color: "#8a641c", fontWeight: 600, fontSize: "0.9rem" }}>
+                    {language === "sw"
+                      ? "Muuzaji: hajathibitishwa na GFAMOUS"
+                      : language === "fr"
+                        ? "Vendeur : non vérifié par GFAMOUS"
+                        : language === "ar"
+                          ? "البائع: لم يتم التحقق منه بواسطة GFAMOUS"
+                          : language === "zh"
+                            ? "卖家：GFAMOUS 尚未核实"
+                            : language === "es"
+                              ? "Vendedor: no verificado por GFAMOUS"
+                              : language === "pt"
+                                ? "Vendedor: não verificado pela GFAMOUS"
+                                : "Seller: not verified by GFAMOUS"}
+                  </p>
                   <p>{listing.description}</p>
 
                   <p>
@@ -1061,6 +1115,9 @@ const Shop = () => {
                     <strong>WhatsApp:</strong> {listing.whatsapp || listing.phone || listing.contact || "—"}
                   </p>
 
+                  <button type="button" onClick={() => void handleCreateOrder(listing)} style={{ ...buttonStyle, background: "#b8860b", marginTop: "10px", width: "100%" }}>
+                    {language === "sw" ? "Chat na muuzaji ndani ya GFAMOUS" : language === "fr" ? "Discuter avec le vendeur" : language === "ar" ? "محادثة البائع داخل GFAMOUS" : language === "zh" ? "在 GFAMOUS 联系卖家" : language === "es" ? "Chatear con el vendedor" : language === "pt" ? "Conversar com o vendedor" : "Chat with seller inside GFAMOUS"}
+                  </button>
                   <button
                     type="button"
                     onClick={() => void handleReport(listing)}

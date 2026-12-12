@@ -86,6 +86,7 @@ const Header = ({
         {user ? (
           <>
             <span>@{user.username}</span>
+            <Link to="/orders" style={buttonStyle}>My orders</Link>
             {user.roles.includes("admin") && (
               <Link to="/admin" style={buttonStyle}>
                 {t("admin")}
