@@ -13,6 +13,7 @@ import mountUserEndpoints from "./handlers/users";
 import mountNotificationEndpoints from "./handlers/notifications";
 import mountMineralListingEndpoints from "./handlers/mineralListings";
 import mountMarketplaceOrderEndpoints from "./handlers/marketplaceOrders";
+import mountMarketplacePresenceEndpoints from "./handlers/marketplacePresence";
 import "./types/session";
 
 if (!env.mongodb_uri) {
@@ -92,6 +93,10 @@ const marketplaceOrderRouter = express.Router();
 mountMarketplaceOrderEndpoints(marketplaceOrderRouter);
 app.use("/marketplace-orders", marketplaceOrderRouter);
 
+const marketplacePresenceRouter = express.Router();
+mountMarketplacePresenceEndpoints(marketplacePresenceRouter);
+app.use("/marketplace-presence", marketplacePresenceRouter);
+
 app.get("/", async (_, res) => {
   res.status(200).send({
     message: "GFAMOUS MINERAL MARKET API is running",
@@ -116,6 +121,7 @@ const start = async () => {
 
     app.locals.orderCollection = db.collection("orders");
     app.locals.orderMessageCollection = db.collection("order_messages");
+    app.locals.marketplacePresenceCollection = db.collection("marketplace_presence");
     app.locals.userCollection = db.collection("users");
     app.locals.mineralListingCollection = db.collection("mineral_listings");
     app.locals.reportCollection = db.collection("reports");
