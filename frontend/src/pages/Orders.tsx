@@ -26,13 +26,16 @@ export default function OrdersPage() {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadingOrders, setLoadingOrders] = useState(true);
 
   const loadOrders = useCallback(async () => {
     if (!isAuthenticated) return;
+    setLoadingOrders(true);
     try {
       const response = await axiosClient.get("/marketplace-orders/mine");
       setOrders(Array.isArray(response.data?.orders) ? response.data.orders : []);
     } catch (e: any) { setError(e?.response?.data?.error || "Failed to load orders"); }
+    finally { setLoadingOrders(false); }
   }, [isAuthenticated]);
 
   useEffect(() => { void loadOrders(); }, [loadOrders]);
@@ -100,10 +103,12 @@ export default function OrdersPage() {
     <p><Link to="/">← GFAMOUS Mineral Market</Link></p>
     <h1>My in-app orders & conversations</h1>
     <p>Keep order requests and buyer–seller messages inside GFAMOUS. No payment is collected on this page yet.</p>
-    {!isAuthenticated ? <section style={panel}><p>Sign in with Pi to view your orders and conversations.</p><button style={button} onClick={signIn} disabled={isLoading}>Sign in with Pi</button></section> : <div style={{ display: "grid", gridTemplateColumns: "minmax(240px, 0.8fr) minmax(280px, 1.2fr)", gap: 16 }}>
+    {error && <p role="alert" style={{ color: "#b00020", background: "#fff0f0", border: "1px solid #d99", borderRadius: 8, padding: 12 }}>{error}</p>}
+    {!isAuthenticated ? <section style={panel}><p>Sign in with Pi to view your orders and conversations.</p><button style={button} onClick={signIn} disabled={isLoading}>Sign in with Pi</button></section> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
       <section>
         <h2>Order requests</h2>
-        {orders.length === 0 && <p>No order requests yet.</p>}
+        {loadingOrders && <p role="status">Loading your requests…</p>}
+        {!loadingOrders && orders.length === 0 && <p>No order requests yet. Start by choosing “Chat with seller” on an approved mineral listing.</p>}
         {orders.map((order) => <button key={order._id} onClick={() => void openConversation(order)} style={{ ...panel, width: "100%", textAlign: "left", cursor: "pointer", color: "#17243b" }}>
           <strong>{order.listingSnapshot?.mineralType || "Mineral listing"}</strong>
           <p>{order.listingSnapshot?.location || "Location not provided"}</p>
@@ -122,7 +127,7 @@ export default function OrdersPage() {
           </div>
           <form onSubmit={sendMessage} style={{ marginTop: 12 }}>
             <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} required placeholder="Write a message inside GFAMOUS…" style={{ width: "100%", minHeight: 75, padding: 10, boxSizing: "border-box" }} />
-            <button style={button} disabled={busy || !draft.trim()}>Send message</button>
+            <button type="submit" style={{ ...button, opacity: busy || !draft.trim() ? 0.6 : 1 }} disabled={busy || !draft.trim()}>{busy ? "Sending…" : "Send message"}</button>
           </form>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
             {selected.status === "requested" && selected.sellerUid === user?.uid && <><button style={button} disabled={busy} onClick={() => void updateStatus("accepted")}>Accept request</button><button style={{ ...button, background: "#8b2929" }} disabled={busy} onClick={() => void updateStatus("rejected")}>Decline</button></>}
@@ -130,7 +135,6 @@ export default function OrdersPage() {
             {selected.status === "accepted" && <button style={button} disabled={busy} onClick={() => void updateStatus("completed")}>Mark deal completed</button>}
           </div>
         </>}
-        {error && <p role="alert" style={{ color: "#b00020" }}>{error}</p>}
       </section>
     </div>}
   </main>;
