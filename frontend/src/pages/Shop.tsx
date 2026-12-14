@@ -190,6 +190,11 @@ const Shop = () => {
   const [isLoadingListings, setIsLoadingListings] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [creatingOrderId, setCreatingOrderId] = useState("");
+  const [inspectionTargetId, setInspectionTargetId] = useState("");
+  const [inspectionReason, setInspectionReason] = useState("");
+  const [reportTargetId, setReportTargetId] = useState("");
+  const [reportReason, setReportReason] = useState("");
+  const [isSubmittingAction, setIsSubmittingAction] = useState(false);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -741,62 +746,70 @@ const Shop = () => {
     }
   };
 
-  const handleInspectionRequest = async (listing: MineralListing) => {
+  const handleInspectionRequest = (listing: MineralListing) => {
     const listingId = listing._id || listing.id;
     if (!listingId) return;
     if (!isAuthenticated) { requireAuth(); return; }
-    const messages: Record<string, { prompt: string; sent: string; failed: string }> = {
-      sw: { prompt: "Eleza unachotaka kikaguliwe (uzito, eneo au sampuli):", sent: "Ombi limepokelewa. Bado hatujathibitisha wakala katika eneo hili. Tutawasiliana nawe baada ya kupitia ombi.", failed: "Imeshindikana kutuma ombi. Jaribu tena." },
-      en: { prompt: "What should be checked (weight, location or sample)?", sent: "Request received. No agent has yet been confirmed for this area. We will contact you after review.", failed: "Could not submit the request. Please try again." },
-      fr: { prompt: "Que faut-il vérifier (poids, lieu ou échantillon) ?", sent: "Demande reçue. Aucun agent n'est encore confirmé dans cette zone. Nous vous contacterons après examen.", failed: "Impossible d'envoyer la demande. Réessayez." },
-      ar: { prompt: "ما الذي تريد فحصه (الوزن أو الموقع أو العينة)؟", sent: "تم استلام الطلب. لم يتم تأكيد وكيل في هذه المنطقة بعد. سنتواصل معك بعد المراجعة.", failed: "تعذر إرسال الطلب. حاول مرة أخرى." },
-      zh: { prompt: "需要检查什么（重量、地点或样品）？", sent: "已收到申请。目前尚未确认该地区有代理人员。审核后我们会联系您。", failed: "提交失败，请重试。" },
-      es: { prompt: "¿Qué debe comprobarse (peso, ubicación o muestra)?", sent: "Solicitud recibida. Aún no hay un agente confirmado en esta zona. Nos pondremos en contacto tras revisarla.", failed: "No se pudo enviar la solicitud. Inténtalo de nuevo." },
-      pt: { prompt: "O que deve ser verificado (peso, local ou amostra)?", sent: "Pedido recebido. Ainda não há agente confirmado nesta região. Entraremos em contato após a análise.", failed: "Não foi possível enviar o pedido. Tente novamente." },
-    };
-    const copy = messages[language] || messages.en;
-    const reason = window.prompt(copy.prompt);
-    if (!reason || !reason.trim()) return;
+    setInspectionTargetId(listingId);
+    setInspectionReason("");
+    setError("");
+  };
+
+  const submitInspectionRequest = async (event: FormEvent<HTMLFormElement>, listingId: string) => {
+    event.preventDefault();
+    if (!inspectionReason.trim() || isSubmittingAction) return;
+    setIsSubmittingAction(true);
+    setError("");
     try {
-      await axiosClient.post("/mineral-listings/inspection-requests", { listingId, reason: reason.trim() });
-      window.alert(copy.sent);
-    } catch (err) {
+      await axiosClient.post("/mineral-listings/inspection-requests", {
+        listingId,
+        reason: inspectionReason.trim(),
+      });
+      setInspectionTargetId("");
+      setInspectionReason("");
+      window.alert(language === "sw"
+        ? "Ombi limepokelewa. Bado hatujathibitisha wakala katika eneo hili. Tutawasiliana nawe baada ya kupitia ombi."
+        : "Request received. No agent has yet been confirmed for this area. We will contact you after review.");
+    } catch (err: any) {
       console.error("Inspection request failed:", err);
-      window.alert(copy.failed);
+      setError(err?.response?.data?.error || (language === "sw" ? "Imeshindikana kutuma ombi. Jaribu tena." : "Could not submit the request. Please try again."));
+    } finally {
+      setIsSubmittingAction(false);
     }
   };
 
-  const handleReport = async (listing: MineralListing) => {
+  const handleReport = (listing: MineralListing) => {
     const listingId = listing._id || listing.id;
-
     if (!listingId) {
       setError(t("reportFailed"));
       return;
     }
-
     if (!isAuthenticated) {
       requireAuth();
       return;
     }
+    setReportTargetId(listingId);
+    setReportReason("");
+    setError("");
+  };
 
-    const reason = window.prompt(
-      t("reportReason")
-    );
-
-    if (!reason || !reason.trim()) {
-      return;
-    }
-
+  const submitReport = async (event: FormEvent<HTMLFormElement>, listingId: string) => {
+    event.preventDefault();
+    if (!reportReason.trim() || isSubmittingAction) return;
+    setIsSubmittingAction(true);
+    setError("");
     try {
-      await axiosClient.post(
-        `/mineral-listings/${listingId}/report`,
-        { reason: reason.trim() }
-      );
-
+      await axiosClient.post(`/mineral-listings/${listingId}/report`, {
+        reason: reportReason.trim(),
+      });
+      setReportTargetId("");
+      setReportReason("");
       window.alert(t("reportThanks"));
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error reporting listing:", err);
-      window.alert(t("reportFailed"));
+      setError(err?.response?.data?.error || t("reportFailed"));
+    } finally {
+      setIsSubmittingAction(false);
     }
   };
 
@@ -1168,7 +1181,7 @@ const Shop = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleReport(listing)}
+                    onClick={() => handleReport(listing)}
                     style={{
                       ...buttonStyle,
                       background: "#8b2929",
@@ -1180,6 +1193,22 @@ const Shop = () => {
                   <button type="button" onClick={() => void handleInspectionRequest(listing)} style={{ ...buttonStyle, background: "#8a641c", marginTop: "8px", width: "100%" }}>
                     {language === "sw" ? "Omba ukaguzi huru" : language === "fr" ? "Demander une inspection" : language === "ar" ? "طلب فحص مستقل" : language === "zh" ? "申请独立检验" : language === "es" ? "Solicitar inspección" : language === "pt" ? "Solicitar inspeção" : "Request independent inspection"}
                   </button>
+                  {inspectionTargetId === (listing._id || listing.id) && (
+                    <form onSubmit={(event) => void submitInspectionRequest(event, inspectionTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff8e5", borderRadius: 8 }}>
+                      <label htmlFor={`inspection-reason-${listing._id || listing.id}`}>{language === "sw" ? "Eleza unachotaka kikaguliwe" : "What should be inspected?"}</label>
+                      <textarea id={`inspection-reason-${listing._id || listing.id}`} value={inspectionReason} onChange={(event) => setInspectionReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
+                      <button type="submit" disabled={isSubmittingAction || !inspectionReason.trim()} style={{ ...buttonStyle, opacity: isSubmittingAction || !inspectionReason.trim() ? 0.6 : 1 }}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ombi la ukaguzi" : "Submit inspection request")}</button>
+                      <button type="button" onClick={() => setInspectionTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
+                    </form>
+                  )}
+                  {reportTargetId === (listing._id || listing.id) && (
+                    <form onSubmit={(event) => void submitReport(event, reportTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff0f0", borderRadius: 8 }}>
+                      <label htmlFor={`report-reason-${listing._id || listing.id}`}>{language === "sw" ? "Sababu ya kuripoti tangazo" : "Why are you reporting this listing?"}</label>
+                      <textarea id={`report-reason-${listing._id || listing.id}`} value={reportReason} onChange={(event) => setReportReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
+                      <button type="submit" disabled={isSubmittingAction || !reportReason.trim()} style={{ ...buttonStyle, background: "#8b2929", opacity: isSubmittingAction || !reportReason.trim() ? 0.6 : 1 }}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ripoti" : "Submit report")}</button>
+                      <button type="button" onClick={() => setReportTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
+                    </form>
+                  )}
                 </div>
               </article>
             ))}
@@ -1408,22 +1437,6 @@ const Shop = () => {
                 </button>
               </div>
             )}
-
-            <label htmlFor="imageUrls">
-              {t("imageLinks")}
-            </label>
-            <textarea
-              id="imageUrls"
-              name="imageUrls"
-              value={form.imageUrls}
-              onChange={handleInputChange}
-              placeholder={t("imageLinksPlaceholder")}
-              style={{ ...inputStyle, minHeight: "90px" }}
-            />
-
-            <p style={{ fontSize: "13px", color: "#666" }}>
-              {t("imageLinkRules")}
-            </p>
 
             {success && (
               <p
