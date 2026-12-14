@@ -29,8 +29,9 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
       const messages = req.app.locals.orderMessageCollection;
       if (!users || !messages) return res.status(503).json({ error: "Chat service unavailable" });
 
-      // Prefer the stable Pi UID stored on newer listings. For older listings,
-      // normalize the serialized sellerId string back to MongoDB ObjectId.
+      // New listings retain the verified Pi UID. Use it even if the seller's
+      // user document is temporarily missing; the seller can sign in again and
+      // the request will still appear under that same stable UID.
       let seller: any = null;
       try {
         if (listing.sellerUid) {
@@ -43,14 +44,20 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
             : ObjectId.isValid(rawSellerId) ? new ObjectId(rawSellerId) : null;
           if (sellerObjectId) seller = await users.findOne({ _id: sellerObjectId });
         }
-      } catch {
-        seller = null;
+      } catch (lookupError) {
+        console.warn("Seller profile lookup failed; checking listing identity:", lookupError);
       }
-      if (!seller?.uid) return res.status(409).json({ error: "Seller account is unavailable for in-app chat" });
-      if (seller.uid === user.uid) {
+      const sellerUid = String(seller?.uid || listing.sellerUid || "");
+      if (!sellerUid) {
+        return res.status(409).json({
+          error: "Seller identity is missing from this listing. The seller must sign in and update the listing before in-app chat can start.",
+          code: "SELLER_IDENTITY_MISSING",
+        });
+      }
+      if (sellerUid === user.uid) {
         return res.status(400).json({ error: "You cannot request your own listing" });
       }
-      const sellerId = seller._id;
+      const sellerId = seller?._id || listing.sellerId || null;
 
       const existing = await orders.findOne({
         listingId: new ObjectId(listingId),
@@ -75,8 +82,8 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
         buyerUid: user.uid,
         buyerUsername: user.username,
         sellerId,
-        sellerUid: seller.uid,
-        sellerUsername: seller.username || listing.sellerUsername || listing.sellerName || "Seller",
+        sellerUid,
+        sellerUsername: seller?.username || listing.sellerUsername || listing.sellerName || "Seller",
         status: "requested" as OrderStatus,
         paymentStatus: "not_started",
         paymentProvider: "pi",
