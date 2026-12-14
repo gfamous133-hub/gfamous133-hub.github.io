@@ -42,7 +42,6 @@ interface ListingForm {
   currency: string;
   phone: string;
   whatsapp: string;
-  imageUrls: string;
 }
 
 interface CloudinarySignature {
@@ -75,7 +74,6 @@ const initialForm: ListingForm = {
   currency: "TZS",
   phone: "",
   whatsapp: "",
-  imageUrls: "",
 };
 
 const initialFilters: ListingFilters = {
@@ -589,28 +587,9 @@ const Shop = () => {
       return;
     }
 
-    const existingImageUrls = form.imageUrls
-      .split("\n")
-      .map((url) => url.trim())
-      .filter(Boolean);
-
-    if (existingImageUrls.length + selectedFiles.length > MAX_IMAGES) {
+    if (selectedFiles.length > MAX_IMAGES) {
       setError(t("maxFiveImages"));
       return;
-    }
-
-    for (const url of existingImageUrls) {
-      try {
-        const parsedUrl = new URL(url);
-
-        if (parsedUrl.protocol !== "https:") {
-          setError(t("httpsOnly"));
-          return;
-        }
-      } catch {
-        setError(t("invalidImageLink"));
-        return;
-      }
     }
 
     for (const file of selectedFiles) {
@@ -637,7 +616,7 @@ const Shop = () => {
       `Bei / Asking price: ${price.toLocaleString()} ${form.currency}`,
       `Simu / Contact: ${form.phone.trim()}`,
       `WhatsApp: ${form.whatsapp.trim()}`,
-      `Picha / Images: ${selectedFiles.length + existingImageUrls.length}`,
+      `Picha / Images: ${selectedFiles.length}`,
       "",
       form.currency === "PI"
         ? "TAHADHARI: Bei ya Pi ni taarifa ya bei tu. Malipo ya Pi bado hayajawezeshwa kwenye GFAMOUS."
@@ -656,10 +635,7 @@ const Shop = () => {
 
       currentStage = "kutuma tangazo kwenye server";
 
-      const imageUrls = [
-        ...existingImageUrls,
-        ...uploadedUrls,
-      ];
+      const imageUrls = uploadedUrls;
 
       await axiosClient.post("/mineral-listings", {
         mineralType: form.mineralType.trim(),
