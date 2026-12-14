@@ -189,6 +189,7 @@ const Shop = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isLoadingListings, setIsLoadingListings] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [creatingOrderId, setCreatingOrderId] = useState("");
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -711,11 +712,10 @@ const Shop = () => {
       requireAuth();
       return;
     }
+    if (creatingOrderId) return;
 
+    setCreatingOrderId(listingId);
     try {
-      // Do not use window.prompt: some mobile/Pi Browser environments suppress
-      // native prompt dialogs. Create the request with a safe default message,
-      // then let the buyer continue typing in the in-app conversation.
       const response = await axiosClient.post("/marketplace-orders", {
         listingId,
         message: "",
@@ -726,14 +726,18 @@ const Shop = () => {
       }
       window.alert(language === "sw" ? "Ombi limetumwa. Fungua My orders kuendelea na mazungumzo." : "Request sent. Open My orders to continue the conversation.");
     } catch (err: any) {
-      // If an active request already exists, take the buyer to My orders
-      // instead of leaving them stuck on the listing page.
       if (err?.response?.status === 409 && err?.response?.data?.orderId) {
         window.location.assign(`${import.meta.env.BASE_URL}orders`);
         return;
       }
       console.error("Create in-app order failed:", err);
-      window.alert(err?.response?.data?.error || (language === "sw" ? "Imeshindikana kufungua mazungumzo. Jaribu tena." : "Could not open the conversation. Please try again."));
+      const serverMessage = err?.response?.data?.error;
+      const fallback = language === "sw"
+        ? "Imeshindikana kufungua mazungumzo. Hakikisha umeingia kwa Pi na ujaribu tena."
+        : "Could not open the conversation. Confirm your Pi sign-in and try again.";
+      window.alert(serverMessage || fallback);
+    } finally {
+      setCreatingOrderId("");
     }
   };
 
@@ -1157,8 +1161,10 @@ const Shop = () => {
                     <strong>WhatsApp:</strong> {listing.whatsapp || listing.phone || listing.contact || "—"}
                   </p>
 
-                  <button type="button" onClick={() => void handleCreateOrder(listing)} style={{ ...buttonStyle, background: "#b8860b", marginTop: "10px", width: "100%" }}>
-                    {language === "sw" ? "Chat na muuzaji ndani ya GFAMOUS" : language === "fr" ? "Discuter avec le vendeur" : language === "ar" ? "محادثة البائع داخل GFAMOUS" : language === "zh" ? "在 GFAMOUS 联系卖家" : language === "es" ? "Chatear con el vendedor" : language === "pt" ? "Conversar com o vendedor" : "Chat with seller inside GFAMOUS"}
+                  <button type="button" onClick={() => void handleCreateOrder(listing)} disabled={!!creatingOrderId} style={{ ...buttonStyle, background: "#b8860b", marginTop: "10px", width: "100%", opacity: creatingOrderId === (listing._id || listing.id) ? 0.65 : 1 }}>
+                    {creatingOrderId === (listing._id || listing.id)
+                      ? (language === "sw" ? "Inatuma ombi..." : "Sending request...")
+                      : language === "sw" ? "Chat na muuzaji ndani ya GFAMOUS" : language === "fr" ? "Discuter avec le vendeur" : language === "ar" ? "محادثة البائع داخل GFAMOUS" : language === "zh" ? "在 GFAMOUS 联系卖家" : language === "es" ? "Chatear con el vendedor" : language === "pt" ? "Conversar com o vendedor" : "Chat with seller inside GFAMOUS"}
                   </button>
                   <button
                     type="button"
