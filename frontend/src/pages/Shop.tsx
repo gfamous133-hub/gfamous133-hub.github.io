@@ -1228,7 +1228,8 @@ const Shop = () => {
             </p>
           )}
 
-          <form onSubmit={handleSubmit}>
+          {/* Run our own validation so errors are shown in the form in red instead of only browser pop-ups. */}
+          <form onSubmit={handleSubmit} noValidate>
             <label htmlFor="mineralType">{t("mineralType")} *</label>
             <select
               id="mineralType"
