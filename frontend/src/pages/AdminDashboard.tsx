@@ -29,11 +29,26 @@ interface InspectionRequest {
   createdAt?: string;
 }
 
+interface ListingReport {
+  _id: string;
+  listingId: string;
+  sellerUsername?: string;
+  mineralType?: string;
+  listingLocation?: string;
+  reporterUsername?: string;
+  reason: string;
+  status: "open" | "reviewing" | "resolved" | "dismissed" | string;
+  moderatorAction?: string;
+  createdAt?: string;
+}
+
 export default function AdminDashboard() {
   const { t, language, setLanguage } = useLanguage();
   const [pending, setPending] = useState<MineralListing[]>([]);
   const [approved, setApproved] = useState<MineralListing[]>([]);
   const [inspectionRequests, setInspectionRequests] = useState<InspectionRequest[]>([]);
+  const [reports, setReports] = useState<ListingReport[]>([]);
+  const [loadingReports, setLoadingReports] = useState(true);
   const [loadingInspections, setLoadingInspections] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadingApproved, setLoadingApproved] = useState(true);
@@ -84,6 +99,19 @@ export default function AdminDashboard() {
     }
   }, [t]);
 
+  const loadReports = useCallback(async () => {
+    setLoadingReports(true);
+    try {
+      const response = await axiosClient.get("/mineral-listings/reports");
+      setReports(Array.isArray(response.data?.reports) ? response.data.reports : []);
+    } catch (err: any) {
+      console.error(err);
+      setError(err?.response?.status === 403 ? t("adminOnly") : "Failed to load fraud reports.");
+    } finally {
+      setLoadingReports(false);
+    }
+  }, [t]);
+
   const loadInspectionRequests = useCallback(async () => {
     setLoadingInspections(true);
     try {
@@ -109,7 +137,8 @@ export default function AdminDashboard() {
     void loadPending();
     void loadApproved();
     void loadInspectionRequests();
-  }, [loadPending, loadApproved, loadInspectionRequests]);
+    void loadReports();
+  }, [loadPending, loadApproved, loadInspectionRequests, loadReports]);
 
   const reviewListing = async (
     listing: MineralListing,
@@ -149,6 +178,31 @@ export default function AdminDashboard() {
           ? t("adminOnly")
           : t("decisionFailed")
       );
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const updateReport = async (report: ListingReport, action: "reviewing" | "resolved" | "dismissed" | "hide_listing" | "restore_listing") => {
+    const prompts: Record<typeof action, string> = {
+      reviewing: "Mark this report as under investigation?",
+      resolved: "Mark this report as resolved?",
+      dismissed: "Dismiss this report?",
+      hide_listing: "Temporarily hide this listing from buyers while it is investigated?",
+      restore_listing: "Restore this listing to the public marketplace?",
+    };
+    if (!window.confirm(prompts[action])) return;
+    setBusyId(report._id);
+    setError("");
+    setMessage("");
+    try {
+      await axiosClient.patch(`/mineral-listings/reports/${report._id}/status`, { action });
+      await loadReports();
+      if (action === "hide_listing" || action === "restore_listing") await loadApproved();
+      setMessage("Report action saved.");
+    } catch (err: any) {
+      console.error(err);
+      setError(err?.response?.data?.error || "Could not update this report.");
     } finally {
       setBusyId("");
     }
@@ -378,6 +432,38 @@ export default function AdminDashboard() {
       )}
 
       {pending.map((listing) => renderListing(listing, false))}
+
+      <section style={card}>
+        <h2>Fraud reports / Ripoti za utapeli: {reports.filter((item) => !["resolved", "dismissed"].includes(item.status)).length}</h2>
+        <button type="button" style={{ ...button, background: "#10213b" }} onClick={() => void loadReports()} disabled={loadingReports}>
+          {loadingReports ? t("loading") : t("refresh")}
+        </button>
+        <p>Investigate reports before deciding. Hiding a listing removes it from the public approved list; restoring it makes it visible again. A report is an allegation, not proof of fraud.</p>
+      </section>
+      {loadingReports && <p>{t("loading")}</p>}
+      {!loadingReports && reports.length === 0 && <section style={card}>No fraud reports received.</section>}
+      {reports.map((report) => (
+        <article key={report._id} style={card}>
+          <h3>{report.mineralType || "Mineral listing"} · {report.status}</h3>
+          <p><strong>Listing ID:</strong> {String(report.listingId || "")}</p>
+          <p><strong>Seller:</strong> @{report.sellerUsername || "Unknown"}</p>
+          <p><strong>Reported by:</strong> @{report.reporterUsername || "Unknown"}</p>
+          <p><strong>Location:</strong> {report.listingLocation || "—"}</p>
+          <p><strong>Reason:</strong> {report.reason}</p>
+          <p><strong>Received:</strong> {report.createdAt ? new Date(report.createdAt).toLocaleString() : "—"}</p>
+          {report.status !== "resolved" && report.status !== "dismissed" && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" style={{ ...button, background: "#e8b923" }} disabled={busyId === report._id} onClick={() => void updateReport(report, "reviewing")}>Investigating</button>
+              <button type="button" style={{ ...button, background: "#9b2929", color: "#fff" }} disabled={busyId === report._id} onClick={() => void updateReport(report, "hide_listing")}>Hide listing</button>
+              <button type="button" style={{ ...button, background: "#10213b", color: "#fff" }} disabled={busyId === report._id} onClick={() => void updateReport(report, "resolved")}>Resolve report</button>
+              <button type="button" style={{ ...button, background: "#667085", color: "#fff" }} disabled={busyId === report._id} onClick={() => void updateReport(report, "dismissed")}>Dismiss report</button>
+            </div>
+          )}
+          {report.moderatorAction === "hide_listing" && (
+            <button type="button" style={{ ...button, background: "#167647", color: "#fff", marginTop: 8 }} disabled={busyId === report._id} onClick={() => void updateReport(report, "restore_listing")}>Restore listing after review</button>
+          )}
+        </article>
+      ))}
 
       <section style={card}>
         <h2>{t("inspectionRequests")}: {inspectionRequests.length}</h2>
