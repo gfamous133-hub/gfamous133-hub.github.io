@@ -3,7 +3,7 @@ import axios from "axios";
 import { ObjectId } from "mongodb";
 import platformAPIClient from "../services/platformAPIClient";
 
-let cachedRates: { piUsd: number; rates: Record<string, number>; updatedAt: string } | null = null;
+let cachedRates: { rates: Record<string, number>; gcvUsdPerPi: number; updatedAt: string } | null = null;
 let cachedAt = 0;
 
 export default function mountMarketplacePaymentEndpoints(router: Router) {
@@ -13,16 +13,13 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
   router.get("/rates", async (_req, res) => {
     try {
       if (cachedRates && Date.now() - cachedAt < 5 * 60 * 1000) return res.json(cachedRates);
-      const [piResponse, fxResponse] = await Promise.all([
-        axios.get("https://api.coingecko.com/api/v3/simple/price?ids=pi-network&vs_currencies=usd", { timeout: 10000 }),
-        axios.get("https://open.er-api.com/v6/latest/USD", { timeout: 10000 }),
-      ]);
-      const piUsd = Number(piResponse.data?.["pi-network"]?.usd);
+      const fxResponse = await axios.get("https://open.er-api.com/v6/latest/USD", { timeout: 10000 });
       const rates = fxResponse.data?.rates;
-      if (!Number.isFinite(piUsd) || piUsd <= 0 || !rates || typeof rates !== "object") {
-        throw new Error("Market conversion providers returned incomplete rates");
+      const gcvUsdPerPi = Number(process.env.PI_GCV_USD || 314159);
+      if (!rates || typeof rates !== "object" || !Number.isFinite(gcvUsdPerPi) || gcvUsdPerPi <= 0) {
+        throw new Error("GCV or currency conversion data is invalid");
       }
-      cachedRates = { piUsd, rates, updatedAt: new Date().toISOString() };
+      cachedRates = { rates, gcvUsdPerPi, updatedAt: new Date().toISOString() };
       cachedAt = Date.now();
       return res.json(cachedRates);
     } catch (error: any) {
@@ -43,6 +40,9 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
     return res.json({
       currency: "PI",
       price: order.listingSnapshot?.price || 0,
+      askingPrice: order.listingSnapshot?.askingPrice || 0,
+      askingCurrency: order.listingSnapshot?.askingCurrency || "",
+      gcvUsdPerPi: order.listingSnapshot?.gcvUsdPerPi || Number(process.env.PI_GCV_USD || 314159),
       paymentStatus: order.paymentStatus || "not_started",
       paymentProvider: order.paymentProvider || "pi",
       piPaymentId: order.piPaymentId || "",
@@ -63,7 +63,7 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
       const orders = req.app.locals.orderCollection;
       const order = await orders.findOne({ _id: new ObjectId(orderId) });
       if (!order || order.buyerUid !== current.uid || payment?.user_uid !== current.uid) return res.status(403).json({ error: "Payment owner or order mismatch" });
-      if (order.status !== "accepted" || String(order.listingSnapshot?.currency).toUpperCase() !== "PI") return res.status(409).json({ error: "Only accepted Pi-priced orders can be paid" });
+      if (order.status !== "accepted" || String(order.listingSnapshot?.currency).toUpperCase() !== "PI" || !Number.isFinite(Number(order.listingSnapshot?.price)) || Number(order.listingSnapshot?.price) < 0.0000001) return res.status(409).json({ error: "Only accepted, valid Pi-priced orders can be paid" });
       if (Number(payment.amount) !== Number(order.listingSnapshot?.price)) return res.status(400).json({ error: "Payment amount does not match the accepted Pi price" });
       if (order.piPaymentId && order.piPaymentId !== paymentId) return res.status(409).json({ error: "Another Pi payment is already linked to this order" });
       await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/approve`);
