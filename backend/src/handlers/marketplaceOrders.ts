@@ -25,6 +25,9 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
 
       const listing = await listings.findOne({ _id: new ObjectId(listingId), status: "approved" });
       if (!listing) return res.status(404).json({ error: "Approved listing not found" });
+      if (String(listing.currency || "").toUpperCase() !== "PI" || !Number.isFinite(Number(listing.price)) || Number(listing.price) <= 0) {
+        return res.status(409).json({ error: "This listing is not priced in Pi. The seller must update and resubmit it with a Pi price before buyers can order." });
+      }
       const users = req.app.locals.userCollection;
       const messages = req.app.locals.orderMessageCollection;
       if (!users || !messages) return res.status(503).json({ error: "Chat service unavailable" });
