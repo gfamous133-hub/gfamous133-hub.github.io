@@ -16,8 +16,8 @@ type Order = {
 };
 type Message = { _id: string; senderUid: string; senderUsername: string; body: string; createdAt: string; messageType?: "user" | "system" };
 
-const panel: React.CSSProperties = { border: "1px solid #d8aa35", borderRadius: 10, padding: 16, marginBottom: 14, background: "#fff" };
-const button: React.CSSProperties = { background: "#10213b", color: "#fff", border: 0, borderRadius: 7, padding: "10px 14px", cursor: "pointer" };
+const panel: React.CSSProperties = { border: "1px solid #e4d8b8", borderRadius: 12, background: "#fff" };
+const button: React.CSSProperties = { background: "#10213b", color: "#fff", border: 0, borderRadius: 8, padding: "10px 14px", cursor: "pointer", fontWeight: 700 };
 
 export default function OrdersPage() {
   const { user, isAuthenticated, signIn, isLoading } = useAuth();
@@ -28,14 +28,15 @@ export default function OrdersPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const requestedOrderId = new URLSearchParams(window.location.search).get("orderId");
 
   const loadOrders = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) { setLoadingOrders(false); return; }
     setLoadingOrders(true);
     try {
       const response = await axiosClient.get("/marketplace-orders/mine");
       setOrders(Array.isArray(response.data?.orders) ? response.data.orders : []);
-    } catch (e: any) { setError(e?.response?.data?.error || "Failed to load orders"); }
+    } catch (e: any) { setError(e?.response?.data?.error || "Failed to load chats"); }
     finally { setLoadingOrders(false); }
   }, [isAuthenticated]);
 
@@ -43,13 +44,33 @@ export default function OrdersPage() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    const heartbeat = () => {
-      void axiosClient.post("/marketplace-presence/heartbeat").catch(() => undefined);
-    };
+    const heartbeat = () => { void axiosClient.post("/marketplace-presence/heartbeat").catch(() => undefined); };
     heartbeat();
     const timer = window.setInterval(heartbeat, 30000);
     return () => window.clearInterval(timer);
   }, [isAuthenticated]);
+
+  const openConversation = useCallback(async (order: Order) => {
+    setSelected(order);
+    setError("");
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set("orderId", order._id);
+    window.history.replaceState({}, "", nextUrl.toString());
+    try {
+      const response = await axiosClient.get(`/marketplace-orders/${order._id}/messages`);
+      setMessages(Array.isArray(response.data?.messages) ? response.data.messages : []);
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed to load chat. Please try again.");
+    }
+  }, []);
+
+  // A Chat button from a listing passes orderId, so open that exact chat immediately.
+  useEffect(() => {
+    if (!requestedOrderId || !orders.length) return;
+    const target = orders.find((order) => order._id === requestedOrderId);
+    if (target && selected?._id !== target._id) void openConversation(target);
+    if (!target) setError("Chat request not found. Refresh your orders and try again.");
+  }, [orders, requestedOrderId, selected?._id, openConversation]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -59,22 +80,11 @@ export default function OrdersPage() {
       try {
         const response = await axiosClient.get(`/marketplace-orders/${selected._id}/messages`);
         setMessages(Array.isArray(response.data?.messages) ? response.data.messages : []);
-      } catch {
-        // Keep the last successfully loaded conversation visible during temporary network loss.
-      }
+      } catch { /* Keep the last successfully loaded chat visible during temporary network loss. */ }
     };
     const timer = window.setInterval(() => { void refresh(); }, 5000);
     return () => window.clearInterval(timer);
   }, [isAuthenticated, loadOrders, selected]);
-
-  const openConversation = async (order: Order) => {
-    setSelected(order);
-    setError("");
-    try {
-      const response = await axiosClient.get(`/marketplace-orders/${order._id}/messages`);
-      setMessages(Array.isArray(response.data?.messages) ? response.data.messages : []);
-    } catch (e: any) { setError(e?.response?.data?.error || "Failed to load conversation"); }
-  };
 
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -83,7 +93,8 @@ export default function OrdersPage() {
     try {
       await axiosClient.post(`/marketplace-orders/${selected._id}/messages`, { body: draft.trim() });
       setDraft("");
-      await openConversation(selected);
+      const response = await axiosClient.get(`/marketplace-orders/${selected._id}/messages`);
+      setMessages(Array.isArray(response.data?.messages) ? response.data.messages : []);
       await loadOrders();
     } catch (e: any) { setError(e?.response?.data?.error || "Message could not be sent"); }
     finally { setBusy(false); }
@@ -100,44 +111,66 @@ export default function OrdersPage() {
     finally { setBusy(false); }
   };
 
-  return <main style={{ maxWidth: 1050, margin: "0 auto", padding: 18, color: "#17243b", fontFamily: "Arial, sans-serif" }}>
-    <p><Link to="/">← GFAMOUS Mineral Market</Link></p>
-    <h1>My in-app orders & conversations</h1>
-    <p>Keep order requests, buyer–seller messages and payment confirmation inside GFAMOUS.</p>
-    {error && <p role="alert" style={{ color: "#b00020", background: "#fff0f0", border: "1px solid #d99", borderRadius: 8, padding: 12 }}>{error}</p>}
-    {!isAuthenticated ? <section style={panel}><p>Sign in with Pi to view your orders and conversations.</p><button style={button} onClick={signIn} disabled={isLoading}>Sign in with Pi</button></section> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
-      <section>
-        <h2>Order requests</h2>
-        {loadingOrders && <p role="status">Loading your requests…</p>}
-        {!loadingOrders && orders.length === 0 && <p>No order requests yet. Start by choosing “Chat with seller” on an approved mineral listing.</p>}
-        {orders.map((order) => <button key={order._id} onClick={() => void openConversation(order)} style={{ ...panel, width: "100%", textAlign: "left", cursor: "pointer", color: "#17243b" }}>
-          <strong>{order.listingSnapshot?.mineralType || "Mineral listing"}</strong>
-          <p>{order.listingSnapshot?.location || "Location not provided"}</p>
-          <p>{order.buyerUid === user?.uid ? `Seller: ${order.sellerUsername}` : `Buyer: ${order.buyerUsername}`}</p>
-          <small>Status: {order.status}</small>
-        </button>)}
-      </section>
-      <section style={panel}>
-        <h2>Conversation</h2>
-        {!selected ? <p>Select an order request to open its in-app conversation.</p> : <>
-          <p><strong>{selected.listingSnapshot?.mineralType}</strong> · {selected.status}</p>
-          {user?.uid && <OrderPaymentPanel order={selected} currentUid={user.uid} onUpdated={() => void loadOrders()} />}
-          <div style={{ maxHeight: 380, overflowY: "auto", background: "#f7f7f7", padding: 10, borderRadius: 8 }}>
-            {messages.map((message) => <div key={message._id} style={{ margin: "8px 0", padding: 10, background: message.messageType === "system" ? "#edf2f7" : message.senderUid === user?.uid ? "#fff1c7" : "#fff", borderRadius: 8, border: message.messageType === "system" ? "1px solid #d8aa35" : "1px solid #eee" }}>
-              <strong>{message.senderUsername}</strong><p style={{ margin: "5px 0" }}>{message.body}</p><small>{new Date(message.createdAt).toLocaleString()}</small>
-            </div>)}
+  const chatPartner = selected
+    ? selected.buyerUid === user?.uid ? selected.sellerUsername : selected.buyerUsername
+    : "";
+
+  return <main style={{ maxWidth: 1120, margin: "0 auto", padding: 14, color: "#17243b", fontFamily: "Arial, sans-serif" }}>
+    <p style={{ margin: "4px 0 12px" }}><Link to="/">← GFAMOUS Mineral Market</Link></p>
+    <h1 style={{ margin: "8px 0 4px" }}>GFAMOUS Chat</h1>
+    <p style={{ color: "#64748b", marginTop: 0 }}>Chat directly with the buyer or seller about a mineral listing.</p>
+    {error && <p role="alert" style={{ color: "#a40018", background: "#fff0f0", border: "1px solid #e5aaaa", borderRadius: 8, padding: 11 }}>{error}</p>}
+    {!isAuthenticated ? <section style={{ ...panel, padding: 16 }}><p>Sign in with Pi to open your chats.</p><button style={button} onClick={signIn} disabled={isLoading}>Sign in with Pi</button></section> :
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(240px, 0.85fr) minmax(0, 1.6fr)", gap: 12, alignItems: "stretch" }}>
+        <section style={{ ...panel, overflow: "hidden" }}>
+          <div style={{ padding: "14px 15px", background: "#10213b", color: "#fff" }}>
+            <strong>Chats</strong><div style={{ fontSize: 12, opacity: .8, marginTop: 4 }}>Your buyer–seller conversations</div>
           </div>
-          <form onSubmit={sendMessage} style={{ marginTop: 12 }}>
-            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} required placeholder="Write a message inside GFAMOUS…" style={{ width: "100%", minHeight: 75, padding: 10, boxSizing: "border-box" }} />
-            <button type="submit" style={{ ...button, opacity: busy || !draft.trim() ? 0.6 : 1 }} disabled={busy || !draft.trim()}>{busy ? "Sending…" : "Send message"}</button>
-          </form>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-            {selected.status === "requested" && selected.sellerUid === user?.uid && <><button style={button} disabled={busy} onClick={() => void updateStatus("accepted")}>Accept request</button><button style={{ ...button, background: "#8b2929" }} disabled={busy} onClick={() => void updateStatus("rejected")}>Decline</button></>}
-            {selected.status === "requested" && selected.buyerUid === user?.uid && <button style={{ ...button, background: "#8b2929" }} disabled={busy} onClick={() => void updateStatus("cancelled")}>Cancel request</button>}
-            {selected.status === "accepted" && <small>Complete this order only after payment is confirmed by the system.</small> }
-          </div>
-        </>}
-      </section>
-    </div>}
+          {loadingOrders && <p style={{ padding: 14 }}>Loading chats…</p>}
+          {!loadingOrders && orders.length === 0 && <p style={{ padding: 14 }}>No chats yet. Open an approved mineral listing and tap Chat.</p>}
+          {orders.map((order) => {
+            const partner = order.buyerUid === user?.uid ? order.sellerUsername : order.buyerUsername;
+            return <button key={order._id} onClick={() => void openConversation(order)} style={{ width: "100%", textAlign: "left", padding: 14, border: 0, borderBottom: "1px solid #eee", background: selected?._id === order._id ? "#fff5d9" : "#fff", cursor: "pointer", color: "#17243b" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><strong>{partner}</strong><small style={{ color: "#64748b" }}>{order.status}</small></div>
+              <div style={{ marginTop: 5 }}>{order.listingSnapshot?.mineralType || "Mineral listing"}</div>
+              <small style={{ color: "#64748b" }}>{order.listingSnapshot?.location || "Location not provided"}</small>
+            </button>;
+          })}
+        </section>
+        <section style={{ ...panel, overflow: "hidden", display: "flex", flexDirection: "column", minHeight: 540 }}>
+          {!selected ? <div style={{ margin: "auto", padding: 24, textAlign: "center", color: "#64748b" }}>
+            <div style={{ fontSize: 42, marginBottom: 10 }}>💬</div>
+            <strong>Select a chat</strong><p>Choose a buyer or seller to start messaging.</p>
+          </div> : <>
+            <header style={{ padding: "13px 15px", background: "#10213b", color: "#fff" }}>
+              <strong>{chatPartner}</strong>
+              <div style={{ fontSize: 12, opacity: .85, marginTop: 4 }}>{selected.listingSnapshot?.mineralType || "Mineral listing"} · {selected.status}</div>
+            </header>
+            {user?.uid && <div style={{ padding: "10px 12px", borderBottom: "1px solid #eee" }}><OrderPaymentPanel order={selected} currentUid={user.uid} onUpdated={() => void loadOrders()} /></div>}
+            <div aria-live="polite" style={{ flex: 1, minHeight: 250, maxHeight: 440, overflowY: "auto", padding: 14, background: "#efe9dc" }}>
+              {messages.length === 0 && <p style={{ textAlign: "center", color: "#64748b", marginTop: 40 }}>No messages yet. Send a message to start this chat.</p>}
+              {messages.map((message) => {
+                const mine = message.senderUid === user?.uid;
+                return <div key={message._id} style={{ display: "flex", justifyContent: message.messageType === "system" ? "center" : mine ? "flex-end" : "flex-start", margin: "7px 0" }}>
+                  <div style={{ maxWidth: "82%", padding: "9px 12px", borderRadius: message.messageType === "system" ? 10 : mine ? "12px 12px 3px 12px" : "12px 12px 12px 3px", background: message.messageType === "system" ? "#fff7df" : mine ? "#fce8a8" : "#fff", border: "1px solid #e5dcc8", boxShadow: "0 1px 1px #0000000a" }}>
+                    {message.messageType !== "system" && <strong style={{ fontSize: 12, color: "#8a641c" }}>{mine ? "You" : message.senderUsername}</strong>}
+                    <p style={{ margin: "4px 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
+                    <small style={{ display: "block", textAlign: "right", color: "#64748b", fontSize: 10 }}>{new Date(message.createdAt).toLocaleString()}</small>
+                  </div>
+                </div>;
+              })}
+            </div>
+            <form onSubmit={sendMessage} style={{ display: "flex", gap: 8, padding: 10, background: "#f8f8f8", borderTop: "1px solid #eee" }}>
+              <textarea aria-label="Write a message" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} required placeholder="Type a message…" style={{ flex: 1, minHeight: 46, maxHeight: 110, resize: "vertical", padding: 11, border: "1px solid #ddd", borderRadius: 22, boxSizing: "border-box", font: "inherit" }} />
+              <button type="submit" style={{ ...button, alignSelf: "flex-end", borderRadius: 22, background: "#b8860b", minWidth: 74 }} disabled={busy || !draft.trim()}>{busy ? "…" : "Send"}</button>
+            </form>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "0 12px 12px" }}>
+              {selected.status === "requested" && selected.sellerUid === user?.uid && <><button style={button} disabled={busy} onClick={() => void updateStatus("accepted")}>Accept request</button><button style={{ ...button, background: "#8b2929" }} disabled={busy} onClick={() => void updateStatus("rejected")}>Decline</button></>}
+              {selected.status === "requested" && selected.buyerUid === user?.uid && <button style={{ ...button, background: "#8b2929" }} disabled={busy} onClick={() => void updateStatus("cancelled")}>Cancel request</button>}
+            </div>
+          </>}
+        </section>
+      </div>}
+    <style>{`@media (max-width: 700px) { main > div { grid-template-columns: 1fr !important; } main > div > section:last-child { min-height: 68vh !important; } }`}</style>
   </main>;
 }
