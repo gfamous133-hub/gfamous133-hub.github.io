@@ -713,13 +713,13 @@ const Shop = () => {
         message: "",
       });
       if (response.data?.orderId) {
-        window.location.assign(`${import.meta.env.BASE_URL}orders`);
+        window.location.assign(`${import.meta.env.BASE_URL}orders?orderId=${encodeURIComponent(response.data.orderId)}`);
         return;
       }
       window.alert(language === "sw" ? "Ombi limetumwa. Fungua My orders kuendelea na mazungumzo." : "Request sent. Open My orders to continue the conversation.");
     } catch (err: any) {
       if (err?.response?.status === 409 && err?.response?.data?.orderId) {
-        window.location.assign(`${import.meta.env.BASE_URL}orders`);
+        window.location.assign(`${import.meta.env.BASE_URL}orders?orderId=${encodeURIComponent(err.response.data.orderId)}`);
         return;
       }
       console.error("Create in-app order failed:", err);
@@ -1166,7 +1166,7 @@ const Shop = () => {
                   <button type="button" onClick={() => void handleCreateOrder(listing)} disabled={!!creatingOrderId} style={{ ...buttonStyle, background: "#b8860b", marginTop: "10px", width: "100%", opacity: creatingOrderId === (listing._id || listing.id) ? 0.65 : 1 }}>
                     {creatingOrderId === (listing._id || listing.id)
                       ? (language === "sw" ? "Inatuma ombi..." : "Sending request...")
-                      : language === "sw" ? "Chat na muuzaji ndani ya GFAMOUS" : language === "fr" ? "Discuter avec le vendeur" : language === "ar" ? "محادثة البائع داخل GFAMOUS" : language === "zh" ? "在 GFAMOUS 联系卖家" : language === "es" ? "Chatear con el vendedor" : language === "pt" ? "Conversar com o vendedor" : "Chat with seller inside GFAMOUS"}
+                      : language === "sw" ? "Chat sasa" : language === "fr" ? "Discuter maintenant" : language === "ar" ? "ابدأ المحادثة" : language === "zh" ? "立即聊天" : language === "es" ? "Chatear ahora" : language === "pt" ? "Conversar agora" : "Chat now"}
                   </button>
                   <button
                     type="button"
