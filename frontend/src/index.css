@@ -53,3 +53,85 @@ button { border-radius: 10px; }
 @media (max-width: 600px) {
   input, select, textarea { font-size: 16px; }
 }
+
+/* GFAMOUS usability, accessibility and visual polish */
+:root {
+  --gfamous-bg: #f6f8fc;
+  --gfamous-card: #ffffff;
+  --gfamous-ink: #17243b;
+  --gfamous-muted: #64748b;
+  --gfamous-line: #e3e8f0;
+  --gfamous-gold: #c99522;
+  --gfamous-gold-deep: #8b6412;
+  --gfamous-gold-pale: #fff8e7;
+  --gfamous-navy: #142943;
+  --gfamous-danger: #a62935;
+  --gfamous-success: #176b48;
+  --gfamous-shadow: 0 8px 24px rgba(20, 41, 67, .07);
+}
+html { scroll-behavior: smooth; }
+body {
+  color: var(--gfamous-ink);
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(201,149,34,.10), transparent 30rem),
+    linear-gradient(180deg, #f8faff 0%, var(--gfamous-bg) 100%);
+}
+button, input, select, textarea { font-family: inherit; }
+button {
+  min-height: 42px;
+  font-weight: 650;
+  letter-spacing: .005em;
+}
+button:disabled {
+  cursor: not-allowed !important;
+  opacity: .58;
+  filter: grayscale(.12);
+  box-shadow: none !important;
+}
+button:focus-visible, a:focus-visible, summary:focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(201,149,34,.48);
+  outline-offset: 2px;
+}
+input, select, textarea {
+  border-color: #d8dee9;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20,41,67,.025);
+}
+input::placeholder, textarea::placeholder { color: #8994a5; opacity: 1; }
+label { color: #263750; font-weight: 650; }
+a { color: var(--gfamous-gold-deep); text-underline-offset: 3px; }
+a:hover { color: #65480d; }
+[role="alert"] {
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: #fff1f1;
+  border: 1px solid #f0caca;
+}
+[role="status"] {
+  border-radius: 10px;
+}
+details {
+  border-radius: 12px;
+}
+details > summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+details[open] > summary { margin-bottom: 10px; }
+::selection { background: rgba(201,149,34,.22); color: var(--gfamous-ink); }
+@media (max-width: 600px) {
+  body { font-size: 15px; }
+  button { min-height: 44px; }
+  input, select, textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
