@@ -98,6 +98,11 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
       <div style={{ marginTop: 4, fontFamily: "monospace", overflowWrap: "anywhere" }}>{paymentMemo}</div>
       <small style={{ color: "#666" }}>Memo hii inatumika kuitambua oda hii kwenye malipo ya Pi. / This memo identifies this order in the Pi payment.</small>
     </div>
+    <div role="note" style={{ marginTop: 10, padding: 11, border: "1px solid #d98b22", borderRadius: 8, background: "#fff2d8", color: "#70420a", fontSize: 13 }}>
+      <strong>Important safety notice / Tahadhari:</strong>
+      <p style={{ margin: "5px 0 0" }}>GFAMOUS currently verifies Pi payment status through Pi Network, but it does not hold Pi in escrow and cannot guarantee a refund if a seller is dishonest. Inspect the actual mineral, confirm weight and purity with an independent expert, verify ownership and agree on safe handover before paying. Do not rely on photos or a seller badge alone.</p>
+      <p style={{ margin: "5px 0 0" }}>GFAMOUS inathibitisha hali ya malipo kupitia Pi Network, lakini kwa sasa haihifadhi Pi kwenye escrow wala haihakikishi kurejesha fedha ukitapeliwa. Kagua madini halisi, uzito, ubora na umiliki kwa mtaalamu huru kabla ya kulipa. Usitegemee picha au beji ya muuzaji pekee.</p>
+    </div>
     <p><strong>Payment status:</strong> {details?.paymentStatus || "Loading…"}</p>
     {error && <p role="alert" style={{ color: "#b00020" }}>{error}</p>}
     {message && <p role="status" style={{ color: "#155724" }}>{message}</p>}
