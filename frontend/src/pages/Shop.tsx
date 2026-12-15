@@ -56,6 +56,7 @@ interface CloudinarySignature {
 }
 
 interface PiRates { rates: Record<string, number>; gcvUsdPerPi: number; updatedAt: string; stale?: boolean; }
+interface GoldMarketPrice { priceUsdPerOunce: number; priceUsdPerGram: number; updatedAt: string; source: string; stale?: boolean; }
 
 interface ListingFilters {
   mineralType: string;
@@ -183,6 +184,7 @@ const Shop = () => {
 
   const [listings, setListings] = useState<MineralListing[]>([]);
   const [piRates, setPiRates] = useState<PiRates | null>(null);
+  const [goldMarketPrice, setGoldMarketPrice] = useState<GoldMarketPrice | null>(null);
   const [form, setForm] = useState<ListingForm>(initialForm);
   const [filters, setFilters] = useState<ListingFilters>(initialFilters);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -272,8 +274,9 @@ const Shop = () => {
   useEffect(() => {
     void fetchListings();
     const loadRates = () => axiosClient.get("/marketplace-payments/rates").then((response) => setPiRates(response.data)).catch(() => setPiRates(null));
-    void loadRates();
-    const timer = window.setInterval(() => { void loadRates(); }, 60000);
+    const loadGold = () => axiosClient.get("/marketplace-payments/gold-market-price").then((response) => setGoldMarketPrice(response.data)).catch(() => setGoldMarketPrice(null));
+    void loadRates(); void loadGold();
+    const timer = window.setInterval(() => { void loadRates(); void loadGold(); }, 60000);
     return () => window.clearInterval(timer);
   }, [fetchListings]);
 
@@ -914,6 +917,22 @@ const Shop = () => {
           </div>
         </section>
 
+        <section aria-live="polite" style={{ ...cardStyle, background: "#fffaf0" }}>
+          <h2 style={{ marginTop: 0 }}>Live Gold Market Reference / Bei ya Soko la Dhahabu</h2>
+          {goldMarketPrice ? (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
+                <div><small>24K · USD / gram</small><div style={{ fontSize: 22, fontWeight: 800 }}>\${goldMarketPrice.priceUsdPerGram.toFixed(2)}</div></div>
+                <div><small>22K · USD / gram (reference)</small><div style={{ fontSize: 22, fontWeight: 800 }}>\${(goldMarketPrice.priceUsdPerGram * 22 / 24).toFixed(2)}</div></div>
+                <div><small>18K · USD / gram (reference)</small><div style={{ fontSize: 22, fontWeight: 800 }}>\${(goldMarketPrice.priceUsdPerGram * 18 / 24).toFixed(2)}</div></div>
+                <div><small>24K · TZS / gram (reference)</small><div style={{ fontSize: 22, fontWeight: 800 }}>{piRates?.rates?.TZS ? formatEquivalent(goldMarketPrice.priceUsdPerGram * piRates.rates.TZS, "TZS") : "—"}</div></div>
+              </div>
+              <p style={{ marginBottom: 4, fontSize: 13, color: "#5f6470" }}>Global spot: {goldMarketPrice.priceUsdPerOunce.toLocaleString(undefined, { maximumFractionDigits: 2 })} USD/troy oz · Updated: {new Date(goldMarketPrice.updatedAt).toLocaleString()} {goldMarketPrice.stale ? "· STALE DATA" : ""}</p>
+              <small style={{ color: "#5f6470" }}>Source: <a href="https://gold-api.com/" target="_blank" rel="noreferrer">Gold-API.com</a>. 1 troy ounce = 31.1034768 g. 22K/18K are purity estimates, not dealer quotes. Spot is reference only; seller sets the asking price.</small>
+            </>
+          ) : <p role="status" style={{ color: "#8a641c" }}>Live gold reference is temporarily unavailable. Seller prices and Pi estimates remain independent.</p>}
+        </section>
+
         <section id="mineral-listings" style={cardStyle}>
           <h2>{t("listings")}</h2>
 
@@ -1080,7 +1099,7 @@ const Shop = () => {
               <option value="PI">Pi (π) only</option>
             </select>
 
-            <label htmlFor="filterMinPrice">{t("minPrice")}</label>
+            <label htmlFor="filterMinPrice">Min Price (π) / Bei ya chini (Pi)</label>
             <input
               id="filterMinPrice"
               name="minPrice"
@@ -1092,7 +1111,7 @@ const Shop = () => {
               style={inputStyle}
             />
 
-            <label htmlFor="filterMaxPrice">{t("maxPrice")}</label>
+            <label htmlFor="filterMaxPrice">Max Price (π) / Bei ya juu (Pi)</label>
             <input
               id="filterMaxPrice"
               name="maxPrice"
@@ -1230,6 +1249,14 @@ const Shop = () => {
                     <strong>{t("weight")}:</strong> {listing.weight}{" "}
                     {listing.weightUnit}
                   </p>
+                  {listing.mineralType.toLowerCase().includes("gold") && goldMarketPrice && (
+                    <div style={{ background: "#fff8e5", border: "1px solid #e5c66c", borderRadius: 8, padding: 10, margin: "8px 0", fontSize: 13 }}>
+                      <strong>24K global spot reference / Rejea ya soko (24K):</strong><br />
+                      {formatEquivalent(goldMarketPrice.priceUsdPerGram * weightInGrams(Number(listing.weight), listing.weightUnit || "g"), "USD")}
+                      {piRates?.rates?.TZS ? <> · {formatEquivalent(goldMarketPrice.priceUsdPerGram * weightInGrams(Number(listing.weight), listing.weightUnit || "g") * piRates.rates.TZS, "TZS")}</> : null}
+                      <div style={{ color: "#6b6250" }}>Reference only; actual value depends on karat/purity, testing, condition and seller terms.</div>
+                    </div>
+                  )}
 
                   <p style={{ marginBottom: 3 }}>
                     <strong>{t("price")}:</strong>{" "}
