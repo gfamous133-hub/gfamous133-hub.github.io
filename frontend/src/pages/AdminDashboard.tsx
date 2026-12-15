@@ -15,6 +15,8 @@ interface MineralListing {
   contact: string;
   imageUrls?: string[];
   sellerUsername?: string;
+  sellerUid?: string;
+  sellerVerificationStatus?: "unverified" | "verified";
   createdAt?: string;
 }
 
@@ -231,6 +233,25 @@ export default function AdminDashboard() {
     }
   };
 
+  const setSellerVerification = async (listing: MineralListing, status: "verified" | "unverified") => {
+    const prompt = status === "verified"
+      ? "Confirm that GFAMOUS has checked this seller's identity using reliable documents and a live identity match. Do not verify based only on Pi sign-in."
+      : "Remove this seller's GFAMOUS identity verification badge?";
+    if (!window.confirm(prompt)) return;
+    setBusyId(listing._id);
+    setError("");
+    setMessage("");
+    try {
+      await axiosClient.patch(`/mineral-listings/${listing._id}/seller-verification`, { status });
+      await Promise.all([loadPending(), loadApproved()]);
+      setMessage(status === "verified" ? "Seller identity marked verified. This does not verify the mineral itself." : "Seller verification removed.");
+    } catch (err: any) {
+      setError(err?.response?.data?.error || "Could not update seller verification.");
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const deleteListing = async (listing: MineralListing) => {
     const confirmed = window.confirm(
       t("deleteConfirm")
@@ -322,6 +343,8 @@ export default function AdminDashboard() {
         <strong>{t("seller")}:</strong>{" "}
         @{listing.sellerUsername || t("noSellerName")}
       </p>
+      <p><strong>Seller identity:</strong> {listing.sellerVerificationStatus === "verified" ? "Verified by GFAMOUS" : "Not verified"}</p>
+      <p style={{ fontSize: 12, color: "#667085" }}>This badge confirms seller identity checks only. It does not certify mineral type, weight, purity, ownership or availability.</p>
 
       <div style={{
         display: "flex",
@@ -329,6 +352,14 @@ export default function AdminDashboard() {
         flexWrap: "wrap",
         marginTop: 16,
       }}>
+        <button
+          type="button"
+          style={{ ...button, background: listing.sellerVerificationStatus === "verified" ? "#667085" : "#167647", color: "#fff" }}
+          onClick={() => void setSellerVerification(listing, listing.sellerVerificationStatus === "verified" ? "unverified" : "verified")}
+          disabled={busyId === listing._id}
+        >
+          {listing.sellerVerificationStatus === "verified" ? "Remove seller verification" : "Verify seller identity"}
+        </button>
         {approvedListing ? (
           <button
             type="button"
