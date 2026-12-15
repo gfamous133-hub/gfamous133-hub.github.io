@@ -205,6 +205,49 @@ const Shop = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortOrder, setSortOrder] = useState<"newest" | "price-low" | "price-high" | "weight-high">("newest");
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("gfamous-mineral-favorites") || "[]"); }
+    catch { return []; }
+  });
+  const [selectedListing, setSelectedListing] = useState<MineralListing | null>(null);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+
+  useEffect(() => {
+    try { localStorage.setItem("gfamous-mineral-favorites", JSON.stringify(favoriteIds)); }
+    catch (storageError) { console.warn("Could not save favorite listings:", storageError); }
+  }, [favoriteIds]);
+
+  const getListingId = (listing: MineralListing) => listing._id || listing.id || "";
+  const toggleFavorite = (listing: MineralListing) => {
+    const id = getListingId(listing);
+    if (!id) return;
+    setFavoriteIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  };
+  const shareListing = async (listing: MineralListing) => {
+    const id = getListingId(listing);
+    const url = id ? `${window.location.origin}${import.meta.env.BASE_URL}?listing=${encodeURIComponent(id)}#mineral-listings` : window.location.href;
+    const shareData = {
+      title: `GFAMOUS Mineral Market - ${listing.mineralType}`,
+      text: `${listing.mineralType} · ${listing.weight} ${listing.weightUnit} · ${listing.price} π · ${listing.location}`,
+      url,
+    };
+    try {
+      if (navigator.share) await navigator.share(shareData);
+      else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(`${shareData.text}\n${url}`);
+        window.alert(language === "sw" ? "Kiungo cha tangazo kimenakiliwa." : "Listing link copied.");
+      } else {
+        window.prompt(language === "sw" ? "Nakili kiungo hiki:" : "Copy this listing link:", url);
+      }
+    } catch (shareError) {
+      if (shareError instanceof Error && shareError.name !== "AbortError") {
+        window.alert(language === "sw" ? "Imeshindikana kushare tangazo. Jaribu tena." : "Could not share this listing. Please try again.");
+      }
+    }
+  };
 
   const fetchListings = useCallback(async () => {
     setIsLoadingListings(true);
@@ -343,6 +386,12 @@ const Shop = () => {
   };
 
   const filteredListings = listings.filter((listing) => {
+    const listingId = getListingId(listing);
+    if (showFavoritesOnly && !favoriteIds.includes(listingId)) return false;
+    const search = searchTerm.trim().toLowerCase();
+    if (search && ![
+      listing.mineralType, listing.description, listing.location, listing.sellerName,
+    ].some((value) => String(value || "").toLowerCase().includes(search))) return false;
     if (String(listing.currency || "").toUpperCase() !== "PI") return false;
     const mineralSearch = filters.mineralType.trim().toLowerCase();
     const locationSearch = filters.location.trim().toLowerCase();
@@ -408,6 +457,13 @@ const Shop = () => {
     }
 
     return true;
+  });
+
+  const sortedListings = [...filteredListings].sort((a, b) => {
+    if (sortOrder === "price-low") return Number(a.price) - Number(b.price);
+    if (sortOrder === "price-high") return Number(b.price) - Number(a.price);
+    if (sortOrder === "weight-high") return weightInGrams(Number(b.weight), b.weightUnit || "g") - weightInGrams(Number(a.weight), a.weightUnit || "g");
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
   });
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -888,6 +944,25 @@ const Shop = () => {
             </p>
           )}
 
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(150px, 220px)", gap: 10, marginTop: 18 }}>
+            <input
+              aria-label={language === "sw" ? "Tafuta madini, maelezo au eneo" : "Search minerals, details or location"}
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder={language === "sw" ? "Tafuta madini, eneo au maelezo..." : "Search mineral, location or details..."}
+              style={{ ...inputStyle, marginBottom: 0 }}
+            />
+            <select aria-label={language === "sw" ? "Panga matangazo" : "Sort listings"} value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} style={{ ...inputStyle, marginBottom: 0 }}>
+              <option value="newest">{language === "sw" ? "Mpya kwanza" : "Newest first"}</option>
+              <option value="price-low">{language === "sw" ? "Bei: ndogo kwanza" : "Price: low to high"}</option>
+              <option value="price-high">{language === "sw" ? "Bei: kubwa kwanza" : "Price: high to low"}</option>
+              <option value="weight-high">{language === "sw" ? "Uzito: mkubwa kwanza" : "Weight: high to low"}</option>
+            </select>
+          </div>
+          <button type="button" onClick={() => setShowFavoritesOnly((value) => !value)} style={{ ...buttonStyle, marginTop: 10, background: showFavoritesOnly ? "#8a641c" : "#344054" }}>
+            {showFavoritesOnly ? (language === "sw" ? "Onyesha matangazo yote" : "Show all listings") : (language === "sw" ? `Zilizohifadhiwa ★ (${favoriteIds.length})` : `Saved favorites ★ (${favoriteIds.length})`)}
+          </button>
+
           {/* Filters zinaonekana hata kama hakuna matangazo */}
           <div
             style={{
@@ -1058,7 +1133,7 @@ const Shop = () => {
               marginTop: "20px",
             }}
           >
-            {filteredListings.map((listing, index) => (
+            {sortedListings.map((listing, index) => (
               <article
                 key={listing._id || listing.id || index}
                 style={{
@@ -1087,9 +1162,14 @@ const Shop = () => {
                           height: "150px",
                           objectFit: "cover",
                         }}
+                        onClick={() => { setSelectedListing(listing); setSelectedImageIndex(imageIndex); }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedListing(listing); setSelectedImageIndex(imageIndex); } }}
                         onError={(event) => {
                           event.currentTarget.style.display = "none";
                         }}
+                        aria-label={language === "sw" ? "Fungua picha kubwa" : "Open larger photo"}
                       />
                     ))}
                   </div>
@@ -1109,7 +1189,12 @@ const Shop = () => {
                 )}
 
                 <div style={{ padding: "15px" }}>
-                  <h3>{listing.mineralType}</h3>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <h3 style={{ marginTop: 0 }}>{listing.mineralType}</h3>
+                    <button type="button" aria-label={favoriteIds.includes(getListingId(listing)) ? "Remove from favorites" : "Save to favorites"} onClick={() => toggleFavorite(listing)} style={{ border: "1px solid #e5c66c", borderRadius: 8, background: "#fff8e5", padding: "7px 10px", cursor: "pointer", color: "#8a641c", fontSize: 18 }}>
+                      {favoriteIds.includes(getListingId(listing)) ? "★" : "☆"}
+                    </button>
+                  </div>
                   <p style={{ color: listing.sellerOnline ? "#16803c" : "#777", fontWeight: 700, fontSize: "0.88rem", margin: "4px 0 8px" }} aria-label="Seller availability">
                     {listing.sellerOnline
                       ? (language === "sw" ? "● Muuzaji yupo mtandaoni" : "● Seller online")
@@ -1162,6 +1247,12 @@ const Shop = () => {
                     <strong>WhatsApp:</strong> {listing.whatsapp || listing.phone || listing.contact || "—"}
                   </p>
 
+                  <button type="button" onClick={() => { setSelectedListing(listing); setSelectedImageIndex(0); }} style={{ ...buttonStyle, background: "#344054", marginTop: 8, width: "100%" }}>
+                    {language === "sw" ? "Tazama maelezo yote" : "View full details"}
+                  </button>
+                  <button type="button" onClick={() => void shareListing(listing)} style={{ ...buttonStyle, background: "#475467", marginTop: 8, width: "100%" }}>
+                    {language === "sw" ? "Shiriki tangazo" : "Share listing"}
+                  </button>
                   <button type="button" onClick={() => void handleCreateOrder(listing)} disabled={!!creatingOrderId} style={{ ...buttonStyle, background: "#b8860b", marginTop: "10px", width: "100%", opacity: creatingOrderId === (listing._id || listing.id) ? 0.65 : 1 }}>
                     {creatingOrderId === (listing._id || listing.id)
                       ? (language === "sw" ? "Inatuma ombi..." : "Sending request...")
@@ -1509,6 +1600,44 @@ const Shop = () => {
           </p>
         </footer>
       </main>
+
+      {selectedListing && (
+        <div role="dialog" aria-modal="true" aria-label={language === "sw" ? "Maelezo ya tangazo" : "Listing details"} onClick={(event) => { if (event.target === event.currentTarget) setSelectedListing(null); }} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(8, 15, 28, 0.82)", display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
+          <div style={{ width: "100%", maxWidth: 760, maxHeight: "92vh", overflowY: "auto", background: "#fff", borderRadius: 16, padding: 18, color: "#17243b" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <h2 style={{ margin: "0 0 12px" }}>{selectedListing.mineralType}</h2>
+              <button type="button" onClick={() => setSelectedListing(null)} aria-label="Close details" style={{ ...buttonStyle, background: "#344054", padding: "8px 12px" }}>✕</button>
+            </div>
+            {(() => {
+              const images = (selectedListing.imageUrls || []).filter((url) => {
+                try { return new URL(url).protocol === "https:"; } catch { return false; }
+              });
+              return images.length ? (
+                <div>
+                  <img src={images[Math.min(selectedImageIndex, images.length - 1)]} alt={selectedListing.mineralType} style={{ width: "100%", maxHeight: 420, objectFit: "contain", background: "#f2f4f7", borderRadius: 10 }} />
+                  {images.length > 1 && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 10 }}>
+                    <button type="button" onClick={() => setSelectedImageIndex((index) => (index - 1 + images.length) % images.length)} style={buttonStyle}>‹</button>
+                    <span>{selectedImageIndex + 1} / {images.length}</span>
+                    <button type="button" onClick={() => setSelectedImageIndex((index) => (index + 1) % images.length)} style={buttonStyle}>›</button>
+                  </div>}
+                  {images.length > 1 && <div style={{ display: "flex", gap: 8, overflowX: "auto", marginTop: 10 }}>
+                    {images.map((url, index) => <button key={url + index} type="button" onClick={() => setSelectedImageIndex(index)} aria-label={`Photo ${index + 1}`} style={{ padding: 2, border: selectedImageIndex === index ? "2px solid #b8860b" : "1px solid #ddd", borderRadius: 8, background: "#fff", flex: "0 0 70px" }}><img src={url} alt="" style={{ width: 64, height: 54, objectFit: "cover", borderRadius: 5 }} /></button>)}
+                  </div>}
+                </div>
+              ) : <div style={{ padding: 30, background: "#f2f4f7", textAlign: "center", borderRadius: 10 }}>{language === "sw" ? "Picha haijapatikana." : "No photo available."}</div>;
+            })()}
+            <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{selectedListing.description}</p>
+            <p><strong>{t("location")}:</strong> {selectedListing.location}</p>
+            <p><strong>{t("weight")}:</strong> {selectedListing.weight} {selectedListing.weightUnit}</p>
+            <p><strong>{t("price")}:</strong> {Number(selectedListing.price).toLocaleString(undefined, { maximumFractionDigits: 7 })} π</p>
+            {selectedListing.askingPrice && selectedListing.askingCurrency && <p><strong>{language === "sw" ? "Bei ya muuzaji" : "Seller asking price"}:</strong> {formatEquivalent(Number(selectedListing.askingPrice), selectedListing.askingCurrency)}</p>}
+            <p><strong>{t("sellerContact")}:</strong> {selectedListing.phone || selectedListing.contact || "—"} · <strong>WhatsApp:</strong> {selectedListing.whatsapp || selectedListing.phone || "—"}</p>
+            <p style={{ color: "#8a641c", fontSize: 13 }}>{language === "sw" ? "Tangazo limeidhinishwa kuonekana sokoni; hii si uthibitisho wa kitaalamu wa ubora au uhalisia wa madini." : "This listing was approved for marketplace display; this is not professional certification of mineral quality or authenticity."}</p>
+            <button type="button" onClick={() => { const item = selectedListing; setSelectedListing(null); void handleCreateOrder(item); }} style={{ ...buttonStyle, width: "100%", background: "#b8860b" }}>{language === "sw" ? "Chat na muuzaji" : "Chat with seller"}</button>
+            <button type="button" onClick={() => void shareListing(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#475467" }}>{language === "sw" ? "Shiriki tangazo" : "Share listing"}</button>
+          </div>
+        </div>
+      )}
 
       {showSignIn && (
         <SignIn
