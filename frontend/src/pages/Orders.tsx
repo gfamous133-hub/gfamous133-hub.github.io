@@ -103,7 +103,7 @@ export default function OrdersPage() {
   return <main style={{ maxWidth: 1050, margin: "0 auto", padding: 18, color: "#17243b", fontFamily: "Arial, sans-serif" }}>
     <p><Link to="/">← GFAMOUS Mineral Market</Link></p>
     <h1>My in-app orders & conversations</h1>
-    <p>Keep order requests and buyer–seller messages inside GFAMOUS. No payment is collected on this page yet.</p>
+    <p>Keep order requests, buyer–seller messages and payment confirmation inside GFAMOUS.</p>
     {error && <p role="alert" style={{ color: "#b00020", background: "#fff0f0", border: "1px solid #d99", borderRadius: 8, padding: 12 }}>{error}</p>}
     {!isAuthenticated ? <section style={panel}><p>Sign in with Pi to view your orders and conversations.</p><button style={button} onClick={signIn} disabled={isLoading}>Sign in with Pi</button></section> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
       <section>
