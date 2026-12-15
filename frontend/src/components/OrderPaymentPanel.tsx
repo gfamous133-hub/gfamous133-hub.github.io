@@ -105,6 +105,7 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
   };
 
   if (order.status !== "accepted") return null;
+  if (String(order.listingSnapshot?.currency).toUpperCase() !== "PI") return <section style={panel}><h3 style={{ marginTop: 0 }}>Pi payment required</h3><p>This is an older order priced in another currency. It cannot be paid or completed in the Pi-only marketplace. The seller must publish a new listing with a Pi price.</p></section>;
   const usdValue = rates ? pricePi * rates.piUsd : null;
   const localRate = rates?.rates?.[localCurrency];
   const localValue = usdValue !== null && localRate ? usdValue * localRate : null;
