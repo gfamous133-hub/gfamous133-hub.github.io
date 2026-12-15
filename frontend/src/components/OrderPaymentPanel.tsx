@@ -100,6 +100,37 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
       {order.status === "accepted" && <button type="button" disabled={busy} onClick={() => void completeOrder()} style={{ marginTop: 8, padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>Mark deal completed</button>}
     </>}
     {isBuyer && details?.paymentStatus !== "paid" && <button type="button" style={{ padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }} disabled={busy || String(order.listingSnapshot?.currency).toUpperCase() !== "PI"} onClick={() => void startPiPayment()}>{busy ? "Processing…" : "Pay with Pi π"}</button>}
+    {isBuyer && details?.paymentStatus !== "paid" && <details style={{ marginTop: 12, padding: 12, background: "#fff", border: "1px solid #ead9a9", borderRadius: 8 }}>
+      <summary style={{ cursor: "pointer", fontWeight: 700, color: "#76520b" }}>Jinsi ya kulipia / How to pay</summary>
+      <ol style={{ paddingLeft: 21, lineHeight: 1.55 }}>
+        <li>Hakikisha muuzaji amekubali ombi lako la oda na kiasi cha Pi hapo juu ni sahihi.</li>
+        <li>Bonyeza <strong>Pay with Pi π</strong>. Dirisha la malipo la Pi litafunguka ndani ya Pi Browser.</li>
+        <li>Kagua kiasi cha Pi, maelezo ya malipo na akaunti inayoombwa kupokea malipo.</li>
+        <li>Ukiwa umeridhika, thibitisha na saini malipo ndani ya Pi Wallet. Unaweza kughairi kama kuna taarifa isiyo sahihi.</li>
+        <li>Subiri dirisha lifunge na GFAMOUS ionyeshe <strong>paid / malipo yamethibitishwa</strong>. Usifunge ukurasa au kujaribu kulipa mara ya pili wakati inachakata.</li>
+        <li>Endelea kuwasiliana na muuzaji kwenye Chat ili kupanga ukaguzi na makabidhiano ya madini.</li>
+      </ol>
+      <p style={{ marginBottom: 4, fontWeight: 700 }}>English guide</p>
+      <ol style={{ paddingLeft: 21, lineHeight: 1.55 }}>
+        <li>Wait until the seller accepts your order and check the Pi amount.</li>
+        <li>Tap <strong>Pay with Pi π</strong> to open the Pi payment window.</li>
+        <li>Review the amount and payment details carefully.</li>
+        <li>Confirm and sign inside Pi Wallet only if everything is correct.</li>
+        <li>Wait for GFAMOUS to show <strong>paid / payment confirmed</strong> before proceeding.</li>
+        <li>Use Chat to arrange inspection and handover with the seller.</li>
+      </ol>
+      <p role="note" style={{ color: "#a40018", fontSize: 13, marginBottom: 0 }}><strong>Usalama:</strong> Usitume Pi kwa anwani ya wallet kwa mkono nje ya kitufe hiki. GFAMOUS haitakuomba wallet passphrase, private key au seed phrase. / Never pay manually outside this button or share your wallet passphrase, private key, or seed phrase.</p>
+    </details>}
+    {!isBuyer && <details style={{ marginTop: 12, padding: 12, background: "#fff", border: "1px solid #ead9a9", borderRadius: 8 }}>
+      <summary style={{ cursor: "pointer", fontWeight: 700, color: "#76520b" }}>Maelekezo kwa muuzaji / Seller guide</summary>
+      <ol style={{ paddingLeft: 21, lineHeight: 1.55 }}>
+        <li>Jibu maswali ya mnunuzi kwenye Chat na hakikisha maelezo ya madini, picha, uzito na eneo ni sahihi.</li>
+        <li>Baada ya kukubali oda, mnunuzi atalipa kupitia kitufe cha <strong>Pay with Pi π</strong>.</li>
+        <li>Subiri hali ibadilike kuwa <strong>paid / malipo yamethibitishwa</strong>. Ujumbe wa mnunuzi au picha ya screenshot si uthibitisho wa malipo.</li>
+        <li>Baada ya kuthibitisha malipo, panga ukaguzi na makabidhiano kupitia Chat.</li>
+        <li>Weka oda kuwa imekamilika tu baada ya makubaliano na makabidhiano kukamilika.</li>
+      </ol>
+    </details>}
     <p style={{ fontSize: 12, color: "#6b5a2a", marginBottom: 0 }}>Malipo yote hufanyika kwa Pi pekee. Kiasi cha Pi kimekokotolewa kwa GCV ya jamii; si kiwango rasmi cha Pi Core Team wala ahadi ya thamani ya fedha taslimu.</p>
   </section>;
 }
