@@ -277,6 +277,10 @@ export default function mountMineralListingEndpoints(router: Router) {
         return res.status(503).json({ error: "Database unavailable" });
       }
 
+      if (String(req.body?.currency || "").toUpperCase() !== "PI") {
+        return res.status(400).json({ error: "GFAMOUS Mineral Market accepts listing prices in Pi (PI) only" });
+      }
+
       const {
         mineralType,
         description,
