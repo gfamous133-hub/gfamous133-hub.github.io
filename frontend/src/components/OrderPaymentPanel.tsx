@@ -6,10 +6,9 @@ type PaymentOrder = {
   buyerUid: string;
   sellerUid: string;
   status: string;
-  listingSnapshot?: { mineralType?: string; location?: string; price?: number; currency?: string };
+  listingSnapshot?: { mineralType?: string; location?: string; price?: number; currency?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
 };
-type Details = { paymentStatus: string; transactionId?: string };
-type Rates = { piUsd: number; rates: Record<string, number>; updatedAt: string; stale?: boolean };
+type Details = { paymentStatus: string; transactionId?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
 
 const panel: React.CSSProperties = { marginTop: 14, padding: 14, border: "1px solid #d8aa35", borderRadius: 9, background: "#fff9e8" };
 const localCurrencyByCountry: Record<string, string> = {
@@ -33,13 +32,11 @@ function formatMoney(amount: number, currency: string) {
 
 export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { order: PaymentOrder; currentUid: string; onUpdated: () => void }) {
   const [details, setDetails] = useState<Details | null>(null);
-  const [rates, setRates] = useState<Rates | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const isBuyer = order.buyerUid === currentUid;
   const pricePi = Number(order.listingSnapshot?.price || 0);
-  const localCurrency = getLocalCurrency(order.listingSnapshot?.location);
 
   const load = async () => {
     try {
@@ -47,16 +44,9 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
       setDetails(response.data);
     } catch (e: any) { setError(e?.response?.data?.error || "Could not load payment details"); }
   };
-  const loadRates = async () => {
-    try {
-      const response = await axiosClient.get("/marketplace-payments/rates");
-      setRates(response.data);
-    } catch { setRates(null); }
-  };
-
   useEffect(() => {
-    void load(); void loadRates();
-    const timer = window.setInterval(() => { void load(); void loadRates(); }, 60000);
+    void load();
+    const timer = window.setInterval(() => { void load(); }, 60000);
     return () => window.clearInterval(timer);
   }, [order._id]);
 
@@ -106,21 +96,15 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
 
   if (order.status !== "accepted") return null;
   if (String(order.listingSnapshot?.currency).toUpperCase() !== "PI") return <section style={panel}><h3 style={{ marginTop: 0 }}>Pi payment required</h3><p>This is an older order priced in another currency. It cannot be paid or completed in the Pi-only marketplace. The seller must publish a new listing with a Pi price.</p></section>;
-  const usdValue = rates ? pricePi * rates.piUsd : null;
-  const localRate = rates?.rates?.[localCurrency];
-  const localValue = usdValue !== null && localRate ? usdValue * localRate : null;
-
   return <section style={panel}>
     <h3 style={{ marginTop: 0 }}>Payment / Malipo</h3>
     <p style={{ marginBottom: 4 }}><strong>Bei ya kulipa:</strong></p>
     <div style={{ fontSize: 25, fontWeight: 800, color: "#9a6c08" }}>{pricePi.toLocaleString(undefined, { maximumFractionDigits: 7 })} π</div>
-    <div style={{ fontSize: 14, color: "#555", marginTop: 5 }}>
-      {rates ? <>
-        <div>≈ {formatMoney(usdValue || 0, "USD")}</div>
-        <div>≈ {localValue !== null ? formatMoney(localValue, localCurrency) : "Local currency rate unavailable"}</div>
-        <small>Indicative market conversion · Updated {new Date(rates.updatedAt).toLocaleString()}</small>
-        {rates.stale && <small> · Showing last available rate</small>}
-      </> : <small>Currency estimate temporarily unavailable. Pi price remains unchanged.</small>}
+    <div style={{ fontSize: 14, color: "#555", marginTop: 7 }}>
+      {details?.askingPrice && details?.askingCurrency && (
+        <div>Bei ya muuzaji / Seller price: <strong>{formatMoney(details.askingPrice, details.askingCurrency)}</strong></div>
+      )}
+      <small>Imehesabiwa kwa GCV: USD {(details?.gcvUsdPerPi || 314159).toLocaleString()} = 1 π. GCV ni thamani ya jamii, si kiwango rasmi kilichohakikishwa.</small>
     </div>
     <p><strong>Payment status:</strong> {details?.paymentStatus || "Loading…"}</p>
     {error && <p role="alert" style={{ color: "#b00020" }}>{error}</p>}
@@ -130,6 +114,6 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
       {order.status === "accepted" && <button type="button" disabled={busy} onClick={() => void completeOrder()} style={{ marginTop: 8, padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>Mark deal completed</button>}
     </>}
     {isBuyer && details?.paymentStatus !== "paid" && <button type="button" style={{ padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }} disabled={busy || String(order.listingSnapshot?.currency).toUpperCase() !== "PI"} onClick={() => void startPiPayment()}>{busy ? "Processing…" : "Pay with Pi π"}</button>}
-    <p style={{ fontSize: 12, color: "#6b5a2a", marginBottom: 0 }}>Malipo yote hufanyika kwa Pi pekee. USD na sarafu ya eneo ni makadirio ya thamani, si njia nyingine za malipo wala bei ya kubadilisha Pi iliyohakikishwa.</p>
+    <p style={{ fontSize: 12, color: "#6b5a2a", marginBottom: 0 }}>Malipo yote hufanyika kwa Pi pekee. Kiasi cha Pi kimekokotolewa kwa GCV ya jamii; si kiwango rasmi cha Pi Core Team wala ahadi ya thamani ya fedha taslimu.</p>
   </section>;
 }
