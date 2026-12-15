@@ -922,7 +922,7 @@ const Shop = () => {
           {goldMarketPrice ? (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
-                <div><small>24K · USD / gram</small><div style={{ fontSize: 22, fontWeight: 800 }}>\${goldMarketPrice.priceUsdPerGram.toFixed(2)}</div></div>
+                <div><small>24K · USD / gram</small><div style={{ fontSize: 22, fontWeight: 800 }}>${goldMarketPrice.priceUsdPerGram.toFixed(2)}</div></div>
                 <div><small>22K · USD / gram (reference)</small><div style={{ fontSize: 22, fontWeight: 800 }}>\${(goldMarketPrice.priceUsdPerGram * 22 / 24).toFixed(2)}</div></div>
                 <div><small>18K · USD / gram (reference)</small><div style={{ fontSize: 22, fontWeight: 800 }}>\${(goldMarketPrice.priceUsdPerGram * 18 / 24).toFixed(2)}</div></div>
                 <div><small>24K · TZS / gram (reference)</small><div style={{ fontSize: 22, fontWeight: 800 }}>{piRates?.rates?.TZS ? formatEquivalent(goldMarketPrice.priceUsdPerGram * piRates.rates.TZS, "TZS") : "—"}</div></div>
