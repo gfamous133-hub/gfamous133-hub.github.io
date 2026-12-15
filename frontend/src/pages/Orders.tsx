@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { axiosClient } from "../lib/axiosClient";
 import { useAuth } from "../hooks/useAuth";
+import OrderPaymentPanel from "../components/OrderPaymentPanel";
 
 type Order = {
   _id: string;
@@ -120,6 +121,7 @@ export default function OrdersPage() {
         <h2>Conversation</h2>
         {!selected ? <p>Select an order request to open its in-app conversation.</p> : <>
           <p><strong>{selected.listingSnapshot?.mineralType}</strong> · {selected.status}</p>
+          {user?.uid && <OrderPaymentPanel order={selected} currentUid={user.uid} onUpdated={() => void loadOrders()} />}
           <div style={{ maxHeight: 380, overflowY: "auto", background: "#f7f7f7", padding: 10, borderRadius: 8 }}>
             {messages.map((message) => <div key={message._id} style={{ margin: "8px 0", padding: 10, background: message.messageType === "system" ? "#edf2f7" : message.senderUid === user?.uid ? "#fff1c7" : "#fff", borderRadius: 8, border: message.messageType === "system" ? "1px solid #d8aa35" : "1px solid #eee" }}>
               <strong>{message.senderUsername}</strong><p style={{ margin: "5px 0" }}>{message.body}</p><small>{new Date(message.createdAt).toLocaleString()}</small>
@@ -132,7 +134,7 @@ export default function OrdersPage() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
             {selected.status === "requested" && selected.sellerUid === user?.uid && <><button style={button} disabled={busy} onClick={() => void updateStatus("accepted")}>Accept request</button><button style={{ ...button, background: "#8b2929" }} disabled={busy} onClick={() => void updateStatus("rejected")}>Decline</button></>}
             {selected.status === "requested" && selected.buyerUid === user?.uid && <button style={{ ...button, background: "#8b2929" }} disabled={busy} onClick={() => void updateStatus("cancelled")}>Cancel request</button>}
-            {selected.status === "accepted" && <button style={button} disabled={busy} onClick={() => void updateStatus("completed")}>Mark deal completed</button>}
+            {selected.status === "accepted" && <small>Complete this order only after payment is confirmed by the system.</small> }
           </div>
         </>}
       </section>
