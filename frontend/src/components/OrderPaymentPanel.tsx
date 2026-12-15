@@ -23,6 +23,7 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
   const [message, setMessage] = useState("");
   const isBuyer = order.buyerUid === currentUid;
   const pricePi = Number(order.listingSnapshot?.price || 0);
+  const paymentMemo = `GFAMOUS mineral order ${order._id}`;
 
   const load = async () => {
     try {
@@ -49,7 +50,7 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
     try {
       await window.Pi.createPayment({
         amount: pricePi,
-        memo: `GFAMOUS mineral order ${order._id}`,
+        memo: paymentMemo,
         metadata: { orderId: order._id, purpose: "mineral_marketplace_purchase" },
       }, {
         onReadyForServerApproval: async (paymentId) => {
@@ -91,6 +92,11 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
         <div>Bei ya muuzaji / Seller price: <strong>{formatMoney(details.askingPrice, details.askingCurrency)}</strong></div>
       )}
       <small>Imehesabiwa kwa GCV: USD {(details?.gcvUsdPerPi || 314159).toLocaleString()} = 1 π. GCV ni thamani ya jamii, si kiwango rasmi kilichohakikishwa.</small>
+    </div>
+    <div style={{ marginTop: 9, padding: 10, background: "#fff", border: "1px solid #ead9a9", borderRadius: 7 }}>
+      <strong>Payment memo / Kumbukumbu ya malipo:</strong>
+      <div style={{ marginTop: 4, fontFamily: "monospace", overflowWrap: "anywhere" }}>{paymentMemo}</div>
+      <small style={{ color: "#666" }}>Memo hii inatumika kuitambua oda hii kwenye malipo ya Pi. / This memo identifies this order in the Pi payment.</small>
     </div>
     <p><strong>Payment status:</strong> {details?.paymentStatus || "Loading…"}</p>
     {error && <p role="alert" style={{ color: "#b00020" }}>{error}</p>}
