@@ -61,10 +61,8 @@ interface GoldMarketPrice { priceUsdPerOunce: number; priceUsdPerGram: number; u
 interface ListingFilters {
   mineralType: string;
   location: string;
-  minWeight: string;
-  minWeightUnit: string;
-  maxWeight: string;
-  maxWeightUnit: string;
+  weight: string;
+  weightUnit: string;
   minPrice: string;
   maxPrice: string;
   currency: string;
@@ -85,10 +83,8 @@ const initialForm: ListingForm = {
 const initialFilters: ListingFilters = {
   mineralType: "",
   location: "",
-  minWeight: "",
-  minWeightUnit: "g",
-  maxWeight: "",
-  maxWeightUnit: "g",
+  weight: "",
+  weightUnit: "kg",
   minPrice: "",
   maxPrice: "",
   currency: "PI",
@@ -418,14 +414,8 @@ const Shop = () => {
       listing.weightUnit || "g"
     );
 
-    const minWeightGrams = Number(filters.minWeight) * (filters.minWeightUnit === "kg" ? 1000 : 1);
-    const maxWeightGrams = Number(filters.maxWeight) * (filters.maxWeightUnit === "kg" ? 1000 : 1);
-
-    if (filters.minWeight !== "" && grams < minWeightGrams) {
-      return false;
-    }
-
-    if (filters.maxWeight !== "" && grams > maxWeightGrams) {
+    const requestedWeightGrams = Number(filters.weight) * (filters.weightUnit === "kg" ? 1000 : 1);
+    if (filters.weight !== "" && Math.abs(grams - requestedWeightGrams) > 0.0001) {
       return false;
     }
 
@@ -1052,37 +1042,20 @@ const Shop = () => {
               ))}
             </select>
 
-            <label htmlFor="filterMinWeight">{t("minWeight")}</label>
+            <label htmlFor="filterWeight">Weight / Uzito</label>
             <div style={{ display: "flex", gap: 8 }}>
               <input
-                id="filterMinWeight"
-                name="minWeight"
+                id="filterWeight"
+                name="weight"
                 type="number"
-                min="0"
-                value={filters.minWeight}
+                min="0.001"
+                step="any"
+                value={filters.weight}
                 onChange={handleFilterChange}
-                placeholder="1"
+                placeholder="100"
                 style={{ ...inputStyle, flex: 1 }}
               />
-              <select name="minWeightUnit" value={filters.minWeightUnit} onChange={handleFilterChange} style={{ ...inputStyle, width: "95px" }}>
-                <option value="g">g</option>
-                <option value="kg">kg</option>
-              </select>
-            </div>
-
-            <label htmlFor="filterMaxWeight">{t("maxWeight")}</label>
-            <div style={{ display: "flex", gap: 8 }}>
-              <input
-                id="filterMaxWeight"
-                name="maxWeight"
-                type="number"
-                min="0"
-                value={filters.maxWeight}
-                onChange={handleFilterChange}
-                placeholder="1000"
-                style={{ ...inputStyle, flex: 1 }}
-              />
-              <select name="maxWeightUnit" value={filters.maxWeightUnit} onChange={handleFilterChange} style={{ ...inputStyle, width: "95px" }}>
+              <select name="weightUnit" value={filters.weightUnit} onChange={handleFilterChange} style={{ ...inputStyle, width: "95px" }}>
                 <option value="g">g</option>
                 <option value="kg">kg</option>
               </select>
