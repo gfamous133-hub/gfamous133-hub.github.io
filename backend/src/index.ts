@@ -13,6 +13,7 @@ import mountUserEndpoints from "./handlers/users";
 import mountNotificationEndpoints from "./handlers/notifications";
 import mountMineralListingEndpoints from "./handlers/mineralListings";
 import mountMarketplaceOrderEndpoints from "./handlers/marketplaceOrders";
+import mountMarketplacePaymentEndpoints from "./handlers/marketplacePayments";
 import mountMarketplacePresenceEndpoints from "./handlers/marketplacePresence";
 import "./types/session";
 
@@ -92,6 +93,10 @@ app.use("/mineral-listings", mineralListingRouter);
 const marketplaceOrderRouter = express.Router();
 mountMarketplaceOrderEndpoints(marketplaceOrderRouter);
 app.use("/marketplace-orders", marketplaceOrderRouter);
+
+const marketplacePaymentRouter = express.Router();
+mountMarketplacePaymentEndpoints(marketplacePaymentRouter);
+app.use("/marketplace-payments", marketplacePaymentRouter);
 
 const marketplacePresenceRouter = express.Router();
 mountMarketplacePresenceEndpoints(marketplacePresenceRouter);
