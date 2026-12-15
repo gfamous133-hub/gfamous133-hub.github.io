@@ -63,9 +63,6 @@ interface ListingFilters {
   location: string;
   weight: string;
   weightUnit: string;
-  minPrice: string;
-  maxPrice: string;
-  currency: string;
 }
 
 const initialForm: ListingForm = {
@@ -85,9 +82,6 @@ const initialFilters: ListingFilters = {
   location: "",
   weight: "",
   weightUnit: "kg",
-  minPrice: "",
-  maxPrice: "",
-  currency: "PI",
 };
 
 const MAX_IMAGES = 5;
@@ -419,34 +413,9 @@ const Shop = () => {
       return false;
     }
 
-    if (
-      filters.currency !== "ALL" &&
-      listing.currency.toUpperCase() !== filters.currency
-    ) {
-      return false;
-    }
-
     if (searchGpsPosition) {
       if (typeof listing.latitude !== "number" || typeof listing.longitude !== "number") return false;
       if (distanceInKm(searchGpsPosition, { latitude: listing.latitude, longitude: listing.longitude }) > Number(gpsRadiusKm)) return false;
-    }
-
-    // Bei za sarafu tofauti hazilinganishwi pamoja.
-    // Chagua TZS au USD ili kutumia kichujio cha bei.
-    if (filters.currency !== "ALL") {
-      if (
-        filters.minPrice !== "" &&
-        Number(listing.price) < Number(filters.minPrice)
-      ) {
-        return false;
-      }
-
-      if (
-        filters.maxPrice !== "" &&
-        Number(listing.price) > Number(filters.maxPrice)
-      ) {
-        return false;
-      }
     }
 
     return true;
@@ -1060,41 +1029,6 @@ const Shop = () => {
                 <option value="kg">kg</option>
               </select>
             </div>
-
-            <label htmlFor="filterCurrency">{t("currency")}</label>
-            <select
-              id="filterCurrency"
-              name="currency"
-              value={filters.currency}
-              onChange={handleFilterChange}
-              style={inputStyle}
-            >
-              <option value="PI">Pi (π) only</option>
-            </select>
-
-            <label htmlFor="filterMinPrice">Min Price (π) / Bei ya chini (Pi)</label>
-            <input
-              id="filterMinPrice"
-              name="minPrice"
-              type="number"
-              min="0"
-              value={filters.minPrice}
-              onChange={handleFilterChange}
-              placeholder={t("minPricePlaceholder")}
-              style={inputStyle}
-            />
-
-            <label htmlFor="filterMaxPrice">Max Price (π) / Bei ya juu (Pi)</label>
-            <input
-              id="filterMaxPrice"
-              name="maxPrice"
-              type="number"
-              min="0"
-              value={filters.maxPrice}
-              onChange={handleFilterChange}
-              placeholder={t("maxPricePlaceholder")}
-              style={inputStyle}
-            />
 
             <button
               type="button"
