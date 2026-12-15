@@ -95,6 +95,16 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
     finally { setBusy(false); }
   };
 
+  const completeOrder = async () => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await axiosClient.patch(`/marketplace-orders/${order._id}/status`, { status: "completed" });
+      setMessage("Order marked completed.");
+      onUpdated();
+    } catch (e: any) { setError(e?.response?.data?.error || "Could not complete order"); }
+    finally { setBusy(false); }
+  };
+
   const confirmTzsReceipt = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -113,7 +123,7 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
     <p><strong>Payment status:</strong> {details?.paymentStatus || "Loading…"}</p>
     {error && <p role="alert" style={{ color: "#b00020" }}>{error}</p>}
     {message && <p role="status" style={{ color: "#155724" }}>{message}</p>}
-    {details?.paymentStatus === "paid" && <p><strong>Payment confirmed.</strong> {details.transactionId ? `Transaction: ${details.transactionId}` : "Mobile-money receipt confirmed by seller."}</p>}
+    {details?.paymentStatus === "paid" && <><p><strong>Payment confirmed.</strong> {details.transactionId ? `Transaction: ${details.transactionId}` : "Mobile-money receipt confirmed by seller."}</p>{order.status === "accepted" && <button type="button" disabled={busy} onClick={() => void completeOrder()} style={{ marginTop: 8, padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>Mark deal completed</button>}</>}
     {isBuyer && details?.paymentStatus !== "paid" && currency === "PI" && <button type="button" style={{ padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }} disabled={busy} onClick={() => void startPiPayment()}>{busy ? "Processing…" : "Pay with Pi"}</button>}
     {isBuyer && details?.paymentStatus !== "paid" && currency === "TZS" && details?.paymentStatus !== "pending_seller_confirmation" && <>
       <p>Transfer the exact amount to the seller using the mobile-money number below. Then submit the transaction reference. Do not submit until you have completed the transfer.</p>
