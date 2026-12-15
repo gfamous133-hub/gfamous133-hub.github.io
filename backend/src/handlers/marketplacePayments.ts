@@ -29,6 +29,33 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
     }
   });
 
+  // Global spot price is quoted in USD per troy ounce. Cache for 30 seconds.
+  let cachedGoldSpot: { priceUsdPerOunce: number; priceUsdPerGram: number; updatedAt: string; source: string; cachedAt: number } | null = null;
+  router.get("/gold-market-price", async (_req, res) => {
+    try {
+      if (cachedGoldSpot && Date.now() - cachedGoldSpot.cachedAt < 30_000) {
+        const { cachedAt: _cachedAt, ...payload } = cachedGoldSpot;
+        return res.json(payload);
+      }
+      const response = await axios.get("https://api.gold-api.com/price/XAU", { timeout: 10000 });
+      const rawPrice = Number(response.data?.price);
+      const rawUpdatedAt = response.data?.updatedAt || response.data?.updated_at || response.data?.timestamp;
+      const updatedAt = rawUpdatedAt ? new Date(rawUpdatedAt).toISOString() : "";
+      if (!Number.isFinite(rawPrice) || rawPrice <= 0 || !updatedAt || !Number.isFinite(new Date(updatedAt).getTime())) throw new Error("Invalid gold spot response");
+      const record = { priceUsdPerOunce: rawPrice, priceUsdPerGram: rawPrice / 31.1034768, updatedAt, source: "Gold-API.com", cachedAt: Date.now() };
+      cachedGoldSpot = record;
+      const { cachedAt: _cachedAt, ...payload } = record;
+      return res.json(payload);
+    } catch (error: any) {
+      console.error("Live gold spot price unavailable:", error?.response?.data || error?.message || error);
+      if (cachedGoldSpot && Date.now() - cachedGoldSpot.cachedAt < 10 * 60 * 1000) {
+        const { cachedAt: _cachedAt, ...payload } = cachedGoldSpot;
+        return res.json({ ...payload, stale: true });
+      }
+      return res.status(503).json({ error: "Live gold market reference is temporarily unavailable" });
+    }
+  });
+
   router.get("/details/:orderId", async (req, res) => {
     const current = user(req);
     if (!current) return res.status(401).json({ error: "Please sign in first" });
