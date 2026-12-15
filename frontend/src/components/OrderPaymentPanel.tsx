@@ -40,7 +40,11 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
     }
   };
 
-  useEffect(() => { void load(); }, [order._id]);
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => { void load(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [order._id]);
 
   const startPiPayment = async () => {
     if (!window.Pi?.createPayment) {
