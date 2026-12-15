@@ -29,7 +29,7 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
     }
   });
 
-  // Global spot price is quoted in USD per troy ounce. Cache for 30 seconds.
+  // Global spot price is quoted in USD per troy ounce. Cache each response for 30 seconds to respect the provider refresh cadence.
   let cachedGoldSpot: { priceUsdPerOunce: number; priceUsdPerGram: number; updatedAt: string; source: string; cachedAt: number } | null = null;
   router.get("/gold-market-price", async (_req, res) => {
     try {
