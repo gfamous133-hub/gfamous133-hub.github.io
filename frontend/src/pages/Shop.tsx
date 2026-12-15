@@ -1194,21 +1194,17 @@ const Shop = () => {
                         ? `○ Muuzaji hayupo mtandaoni${listing.sellerLastSeenAt ? ` · Alionekana ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : ""}`
                         : `○ Seller offline${listing.sellerLastSeenAt ? ` · Last seen ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : ""}`)}
                   </p>
-                  <p style={{ color: "#8a641c", fontWeight: 600, fontSize: "0.9rem" }}>
-                    {language === "sw"
-                      ? "Muuzaji: hajathibitishwa na GFAMOUS"
-                      : language === "fr"
-                        ? "Vendeur : non vérifié par GFAMOUS"
-                        : language === "ar"
-                          ? "البائع: لم يتم التحقق منه بواسطة GFAMOUS"
-                          : language === "zh"
-                            ? "卖家：GFAMOUS 尚未核实"
-                            : language === "es"
-                              ? "Vendedor: no verificado por GFAMOUS"
-                              : language === "pt"
-                                ? "Vendedor: não verificado pela GFAMOUS"
-                                : "Seller: not verified by GFAMOUS"}
+                  <p style={{ color: listing.sellerVerificationStatus === "verified" ? "#167647" : "#8a641c", fontWeight: 700, fontSize: "0.9rem" }}>
+                    {listing.sellerVerificationStatus === "verified"
+                      ? (language === "sw" ? "✓ Muuzaji amethibitishwa utambulisho na GFAMOUS" : "✓ Seller identity verified by GFAMOUS")
+                      : (language === "sw" ? "Muuzaji: hajathibitishwa utambulisho na GFAMOUS" : "Seller identity: not verified by GFAMOUS")}
                   </p>
+                  <p style={{ fontSize: 12, color: "#667085", marginTop: -4 }}>
+                    {language === "sw"
+                      ? "Uthibitisho wa muuzaji hauhakikishi aina, uzito, ubora au uwepo wa madini. Omba ukaguzi huru kabla ya kulipa."
+                      : "Seller verification does not certify mineral type, weight, purity or availability. Request an independent inspection before paying."}
+                  </p>
+
                   <p>{listing.description}</p>
 
                   <p>
