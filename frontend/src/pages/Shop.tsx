@@ -689,7 +689,7 @@ const Shop = () => {
       `WhatsApp: ${form.whatsapp.trim()}`,
       `Picha / Images: ${selectedFiles.length}`,
       "",
-      "Bei uliyoingiza itabadilishwa kwa GCV ya USD 314,159 kwa Pi 1. Mnunuzi atalipa Pi pekee. GCV ni thamani ya jamii, si kiwango rasmi kilichohakikishwa.",
+      `Bei yako ya muuzaji itabadilishwa kuwa makadirio ya Pi kwa FX na GCV ya USD ${(piRates?.gcvUsdPerPi || 314159).toLocaleString()} kwa Pi 1. Bei ya spot ya dhahabu ni rejea tu na haibadilishi bei yako. Mnunuzi atalipa Pi pekee. GCV ni thamani ya jamii, si kiwango rasmi.`,
       "",
       "Bonyeza OK kutuma au Cancel kurudi kurekebisha."
     ];
@@ -1436,7 +1436,7 @@ const Shop = () => {
               <option value="g">{t("gram")}</option>
             </select>
 
-            <label htmlFor="price">{t("price")} *</label>
+            <label htmlFor="price">Bei unayotaka kuuza / Seller asking price *</label>
             <input
               id="price"
               name="price"
@@ -1473,7 +1473,7 @@ const Shop = () => {
               <option value="GHS">Ghanaian Cedi (GHS)</option>
             </select>
             <p style={{ marginTop: -8, color: "#5f6470", fontSize: 13 }}>
-              Mfumo utahesabu kiasi cha Pi kwa GCV. Mnunuzi atalipa Pi pekee.
+              Weka bei yako ya kuuza kwa sarafu uliyochagua. Mfumo hukadiria Pi kwa FX + GCV; bei ya dhahabu ya dunia ni rejea tu na haibadilishi bei yako.
             </p>
             {piRates && Number(form.price) > 0 && piRates.rates?.[form.currency] && (
               <div style={{ background: "#fff8e7", border: "1px solid #e5c66c", borderRadius: 10, padding: 12, marginBottom: 14 }}>
