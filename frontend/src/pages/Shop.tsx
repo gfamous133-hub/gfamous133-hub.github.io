@@ -931,10 +931,10 @@ const Shop = () => {
               style={{ ...inputStyle, marginBottom: 0 }}
             />
             <select aria-label={language === "sw" ? "Panga matangazo" : "Sort listings"} value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} style={{ ...inputStyle, marginBottom: 0 }}>
-              <option value="newest">{language === "sw" ? "Mpya kwanza" : "Newest first"}</option>
-              <option value="price-low">{language === "sw" ? "Bei: ndogo kwanza" : "Price: low to high"}</option>
-              <option value="price-high">{language === "sw" ? "Bei: kubwa kwanza" : "Price: high to low"}</option>
-              <option value="weight-high">{language === "sw" ? "Uzito: mkubwa kwanza" : "Weight: high to low"}</option>
+              <option value="newest">Mapya kwanza / Newest first</option>
+              <option value="price-low">Bei: ndogo hadi kubwa / Price: low to high</option>
+              <option value="price-high">Bei: kubwa hadi ndogo / Price: high to low</option>
+              <option value="weight-high">Uzito: mkubwa hadi mdogo / Weight: high to low</option>
             </select>
           </div>
           <button type="button" onClick={() => setShowFavoritesOnly((value) => !value)} style={{ ...buttonStyle, marginTop: 10, background: showFavoritesOnly ? "#8a641c" : "#344054" }}>
