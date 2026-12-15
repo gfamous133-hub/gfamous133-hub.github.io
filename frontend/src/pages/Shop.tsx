@@ -1485,30 +1485,31 @@ const Shop = () => {
               </div>
             )}
             {selectedListing.askingPrice && selectedListing.askingCurrency && <p><strong>{language === "sw" ? "Bei ya muuzaji" : "Seller asking price"}:</strong> {formatEquivalent(Number(selectedListing.askingPrice), selectedListing.askingCurrency)}</p>}
-
-            {selectedListing.askingPrice && selectedListing.askingCurrency && <p><strong>{language === "sw" ? "Bei ya muuzaji" : "Seller asking price"}:</strong> {formatEquivalent(Number(selectedListing.askingPrice), selectedListing.askingCurrency)}</p>}
             <p><strong>{t("sellerContact")}:</strong> {selectedListing.phone || selectedListing.contact || "—"} · <strong>WhatsApp:</strong> {selectedListing.whatsapp || selectedListing.phone || "—"}</p>
             <p style={{ color: "#8a641c", fontSize: 13 }}>{language === "sw" ? "Tangazo limeidhinishwa kuonekana sokoni; hii si uthibitisho wa kitaalamu wa ubora au uhalisia wa madini." : "This listing was approved for marketplace display; this is not professional certification of mineral quality or authenticity."}</p>
-            <button type="button" onClick={() => { const item = selectedListing; setSelectedListing(null); void handleCreateOrder(item); }} style={{ ...buttonStyle, width: "100%", background: "#b8860b" }}>{language === "sw" ? "Chat na muuzaji" : "Chat with seller"}</button>
-            <button type="button" onClick={() => void shareListing(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#475467" }}>{language === "sw" ? "Shiriki tangazo" : "Share listing"}</button>
-            <button type="button" onClick={() => handleReport(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#8b2929" }}>{language === "sw" ? "Ripoti tangazo" : "Report listing"}</button>
-            {reportTargetId === getListingId(selectedListing) && (
-              <form onSubmit={(event) => void submitReport(event, reportTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff0f0", borderRadius: 8 }}>
-                <label htmlFor="modal-report-reason">{language === "sw" ? "Sababu ya kuripoti" : "Reason for report"}</label>
-                <textarea id="modal-report-reason" value={reportReason} onChange={(event) => setReportReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
-                <button type="submit" disabled={isSubmittingAction || !reportReason.trim()} style={{ ...buttonStyle, background: "#8b2929" }}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ripoti" : "Submit report")}</button>
-                <button type="button" onClick={() => setReportTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
-              </form>
-            )}
-            <button type="button" onClick={() => handleInspectionRequest(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#8a641c" }}>{language === "sw" ? "Omba ukaguzi huru" : "Request independent inspection"}</button>
-            {inspectionTargetId === getListingId(selectedListing) && (
-              <form onSubmit={(event) => void submitInspectionRequest(event, inspectionTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff8e5", borderRadius: 8 }}>
-                <label htmlFor="modal-inspection-reason">{language === "sw" ? "Eleza unachotaka kikaguliwe" : "What should be inspected?"}</label>
-                <textarea id="modal-inspection-reason" value={inspectionReason} onChange={(event) => setInspectionReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
-                <button type="submit" disabled={isSubmittingAction || !inspectionReason.trim()} style={buttonStyle}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ombi" : "Submit request")}</button>
-                <button type="button" onClick={() => setInspectionTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
-              </form>
-            )}
+            <button type="button" onClick={() => { const item = selectedListing; setSelectedListing(null); void handleCreateOrder(item); }} style={{ ...buttonStyle, width: "100%", background: "#b8860b" }}>{language === "sw" ? "Wasiliana na muuzaji" : "Contact seller"}</button>
+            <details style={{ marginTop: 10, border: "1px solid #e5c66c", borderRadius: 8, padding: 10, background: "#fffaf0" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 700, color: "#344054", padding: 5 }}>{language === "sw" ? "Vitendo vingine" : "More actions"}</summary>
+              <button type="button" onClick={() => void shareListing(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 10, background: "#475467" }}>{language === "sw" ? "Shiriki tangazo" : "Share listing"}</button>
+              <button type="button" onClick={() => handleReport(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#8b2929" }}>{language === "sw" ? "Ripoti tangazo" : "Report listing"}</button>
+              {reportTargetId === getListingId(selectedListing) && (
+                <form onSubmit={(event) => void submitReport(event, reportTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff0f0", borderRadius: 8 }}>
+                  <label htmlFor="modal-report-reason">{language === "sw" ? "Sababu ya kuripoti" : "Reason for report"}</label>
+                  <textarea id="modal-report-reason" value={reportReason} onChange={(event) => setReportReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
+                  <button type="submit" disabled={isSubmittingAction || !reportReason.trim()} style={{ ...buttonStyle, background: "#8b2929" }}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ripoti" : "Submit report")}</button>
+                  <button type="button" onClick={() => setReportTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
+                </form>
+              )}
+              <button type="button" onClick={() => handleInspectionRequest(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#8a641c" }}>{language === "sw" ? "Omba ukaguzi huru" : "Request independent inspection"}</button>
+              {inspectionTargetId === getListingId(selectedListing) && (
+                <form onSubmit={(event) => void submitInspectionRequest(event, inspectionTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff8e5", borderRadius: 8 }}>
+                  <label htmlFor="modal-inspection-reason">{language === "sw" ? "Eleza unachotaka kikaguliwe" : "What should be inspected?"}</label>
+                  <textarea id="modal-inspection-reason" value={inspectionReason} onChange={(event) => setInspectionReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
+                  <button type="submit" disabled={isSubmittingAction || !inspectionReason.trim()} style={buttonStyle}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ombi" : "Submit request")}</button>
+                  <button type="button" onClick={() => setInspectionTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
+                </form>
+              )}
+            </details>
           </div>
         </div>
       )}
