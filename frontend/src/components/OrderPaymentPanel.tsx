@@ -11,20 +11,6 @@ type PaymentOrder = {
 type Details = { paymentStatus: string; transactionId?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
 
 const panel: React.CSSProperties = { marginTop: 14, padding: 14, border: "1px solid #d8aa35", borderRadius: 9, background: "#fff9e8" };
-const localCurrencyByCountry: Record<string, string> = {
-  tanzania: "TZS", kenya: "KES", uganda: "UGX", rwanda: "RWF", burundi: "BIF",
-  "democratic republic of the congo": "CDF", zambia: "ZMW", malawi: "MWK",
-  mozambique: "MZN", "south africa": "ZAR", nigeria: "NGN", ghana: "GHS",
-  ethiopia: "ETB", "united states": "USD", usa: "USD", canada: "CAD",
-  "united kingdom": "GBP", uk: "GBP", france: "EUR", germany: "EUR",
-  spain: "EUR", portugal: "EUR", china: "CNY", india: "INR", japan: "JPY",
-  australia: "AUD", "united arab emirates": "AED",
-};
-function getLocalCurrency(location?: string) {
-  const value = String(location || "").toLowerCase();
-  const match = Object.entries(localCurrencyByCountry).find(([country]) => value.includes(country));
-  return match?.[1] || "USD";
-}
 function formatMoney(amount: number, currency: string) {
   try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: currency === "UGX" || currency === "TZS" ? 0 : 2 }).format(amount); }
   catch { return `${amount.toLocaleString()} ${currency}`; }
