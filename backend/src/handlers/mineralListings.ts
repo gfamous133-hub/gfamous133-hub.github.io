@@ -1,8 +1,23 @@
 
 import { Router } from "express";
+import axios from "axios";
 import { ObjectId } from "mongodb";
 import { createHash } from "crypto";
 import type { UserData } from "../types/user";
+
+const GCV_USD_PER_PI = Number(process.env.PI_GCV_USD || 314159);
+let fxCache: { rates: Record<string, number>; cachedAt: number } | null = null;
+
+async function getFxRates(): Promise<Record<string, number>> {
+  if (fxCache && Date.now() - fxCache.cachedAt < 5 * 60 * 1000) return fxCache.rates;
+  const response = await axios.get("https://open.er-api.com/v6/latest/USD", { timeout: 10000 });
+  const rates = response.data?.rates;
+  if (!rates || typeof rates !== "object" || !Number.isFinite(Number(rates.USD))) {
+    throw new Error("Currency provider returned invalid rates");
+  }
+  fxCache = { rates, cachedAt: Date.now() };
+  return rates;
+}
 
 export default function mountMineralListingEndpoints(router: Router) {
   const isModerator = (
@@ -277,18 +292,14 @@ export default function mountMineralListingEndpoints(router: Router) {
         return res.status(503).json({ error: "Database unavailable" });
       }
 
-      if (String(req.body?.currency || "").toUpperCase() !== "PI") {
-        return res.status(400).json({ error: "GFAMOUS Mineral Market accepts listing prices in Pi (PI) only" });
-      }
-
       const {
         mineralType,
         description,
         location,
         weight,
         weightUnit,
-        price,
-        currency,
+        askingPrice,
+        askingCurrency,
         contact,
         phone,
         whatsapp,
@@ -301,8 +312,8 @@ export default function mountMineralListingEndpoints(router: Router) {
         !location ||
         weight === undefined ||
         !weightUnit ||
-        price === undefined ||
-        !currency ||
+        askingPrice === undefined ||
+        !askingCurrency ||
         !(phone || contact) ||
         !(whatsapp || phone || contact)
       ) {
@@ -335,6 +346,31 @@ export default function mountMineralListingEndpoints(router: Router) {
         });
       }
 
+      const sellerPrice = Number(askingPrice);
+      const sellerCurrency = String(askingCurrency).toUpperCase();
+      if (!Number.isFinite(sellerPrice) || sellerPrice <= 0 || !/^[A-Z]{3}$/.test(sellerCurrency) || sellerCurrency === "PI") {
+        return res.status(400).json({ error: "Enter a valid seller price and supported 3-letter fiat currency. Pi is calculated by GFAMOUS." });
+      }
+      if (!Number.isFinite(GCV_USD_PER_PI) || GCV_USD_PER_PI <= 0) {
+        return res.status(503).json({ error: "GCV conversion is not configured correctly" });
+      }
+      let rates: Record<string, number>;
+      try {
+        rates = await getFxRates();
+      } catch (rateError) {
+        console.error("Seller currency conversion unavailable:", rateError);
+        return res.status(503).json({ error: "Currency conversion is temporarily unavailable. Please try again later." });
+      }
+      const currencyRate = Number(rates[sellerCurrency]);
+      if (!Number.isFinite(currencyRate) || currencyRate <= 0) {
+        return res.status(400).json({ error: "This seller currency is not supported by the current exchange-rate provider" });
+      }
+      const usdValue = sellerPrice / currencyRate;
+      const piPrice = Number((usdValue / GCV_USD_PER_PI).toFixed(7));
+      if (!Number.isFinite(piPrice) || piPrice < 0.0000001) {
+        return res.status(400).json({ error: "The calculated Pi amount is below the supported minimum precision" });
+      }
+
       const latitude =
         req.body.latitude !== undefined ? Number(req.body.latitude) : undefined;
       const longitude =
@@ -355,8 +391,11 @@ export default function mountMineralListingEndpoints(router: Router) {
           : {}),
         weight: Number(weight),
         weightUnit: String(weightUnit),
-        price: Number(price),
-        currency: String(currency),
+        price: piPrice,
+        currency: "PI",
+        askingPrice: sellerPrice,
+        askingCurrency: sellerCurrency,
+        gcvUsdPerPi: GCV_USD_PER_PI,
         phone: String(phone || contact).trim(),
         whatsapp: String(whatsapp || phone || contact).trim(),
         contact: String(phone || contact).trim(),
@@ -384,7 +423,7 @@ export default function mountMineralListingEndpoints(router: Router) {
         !Number.isFinite(listing.weight) ||
         listing.weight <= 0 ||
         !Number.isFinite(listing.price) ||
-        listing.price <= 0
+        listing.price < 0.0000001
       ) {
         return res.status(400).json({
           error: "Weight and price must be positive numbers",
