@@ -7,37 +7,28 @@ export default function mountPaymentsEndpoints(router: Router) {
   // handle the incomplete payment
   router.post("/incomplete", async (req, res) => {
     try {
-      const payment = req.body.payment;
-      const paymentId = payment.identifier;
-      const txid = payment.transaction && payment.transaction.txid;
-      const txURL = payment.transaction && payment.transaction._link;
-
-      /* 
-        Implement your logic here
-        e.g. verifying the payment, delivering the item to the user, etc...
-      */
-
-      const app = req.app;
-      const orderCollection = app.locals.orderCollection;
-      const order = await orderCollection.findOne({ pi_payment_id: paymentId });
-
-      if (!order) {
-        return res.status(400).json({ error: "not_found", message: "Order not found" });
+      const currentUser = req.session.currentUser;
+      if (!currentUser?.uid) return res.status(401).json({ error: "unauthorized" });
+      const payment = req.body?.payment;
+      const paymentId = String(payment?.identifier || "");
+      const txid = String(payment?.transaction?.txid || "");
+      if (!paymentId || !txid) return res.status(400).json({ error: "invalid_payment" });
+      const orders = req.app.locals.orderCollection;
+      const order = await orders.findOne({ piPaymentId: paymentId, buyerUid: currentUser.uid });
+      if (!order || order.status !== "accepted" || Number(payment.amount) !== Number(order.listingSnapshot?.price)) {
+        return res.status(404).json({ error: "marketplace_order_not_found" });
       }
-
-      const horizonResponse = await axios.create({ timeout: 20000 }).get(txURL);
-      const paymentIdOnBlock = horizonResponse.data.memo;
-
-      if (paymentIdOnBlock !== order.pi_payment_id) {
-        return res.status(400).json({ error: "mismatch", message: "Payment id doesn't match" });
+      const verified = await platformAPIClient.get(`/v2/payments/${encodeURIComponent(paymentId)}`);
+      if (verified.data?.user_uid !== currentUser.uid || Number(verified.data?.amount) !== Number(order.listingSnapshot?.price) ||
+          verified.data?.transaction?.txid !== txid) {
+        return res.status(400).json({ error: "payment_mismatch" });
       }
-
-      await orderCollection.updateOne({ pi_payment_id: paymentId }, { $set: { txid, paid: true } });
-      await platformAPIClient.post(`/v2/payments/${paymentId}/complete`, { txid });
-      return res.status(200).json({ message: `Handled the incomplete payment ${paymentId}` });
-    } catch (err) {
-      console.error("Error handling incomplete payment:", err);
-      return res.status(500).json({ error: "internal_error", message: "Failed to handle incomplete payment" });
+      await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/complete`, { txid });
+      await orders.updateOne({ _id: order._id, piPaymentId: paymentId }, { $set: { paymentStatus: "paid", transactionId: txid, paidAt: new Date(), updatedAt: new Date() } });
+      return res.status(200).json({ message: "Incomplete marketplace payment completed" });
+    } catch (err: any) {
+      console.error("Error handling incomplete marketplace payment:", err?.response?.data || err);
+      return res.status(502).json({ error: "payment_completion_failed", message: "Pi has not confirmed payment completion" });
     }
   });
 
