@@ -39,3 +39,17 @@ h4, h5, h6 { margin-top: 0; margin-bottom: 8px; }
 a { color: #a87913; }
 img { max-width: 100%; }
 @media (max-width: 600px) { body { font-size: 15px; } }
+
+/* GFAMOUS Mineral Market — refined responsive marketplace form controls */
+:root { --gfamous-gold-soft: #fff7df; --gfamous-border: #e7d7aa; }
+input, select, textarea {
+  border-radius: 10px;
+  min-height: 44px;
+  border: 1px solid #d8dce5;
+  background-color: #fff;
+}
+button { border-radius: 10px; }
+::selection { background: rgba(216, 170, 53, .24); }
+@media (max-width: 600px) {
+  input, select, textarea { font-size: 16px; }
+}
