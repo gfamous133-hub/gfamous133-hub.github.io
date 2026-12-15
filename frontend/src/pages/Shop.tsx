@@ -162,8 +162,6 @@ const buttonStyle = {
   fontWeight: "bold" as const,
 };
 
-const localCurrencyByCountry: Record<string, string> = { tanzania: "TZS", kenya: "KES", uganda: "UGX", rwanda: "RWF", burundi: "BIF", "democratic republic of the congo": "CDF", zambia: "ZMW", malawi: "MWK", mozambique: "MZN", "south africa": "ZAR", nigeria: "NGN", ghana: "GHS", ethiopia: "ETB", "united states": "USD", usa: "USD", canada: "CAD", "united kingdom": "GBP", uk: "GBP", france: "EUR", germany: "EUR", spain: "EUR", portugal: "EUR", china: "CNY", india: "INR", japan: "JPY", australia: "AUD", "united arab emirates": "AED" };
-const getLocalCurrency = (location?: string) => Object.entries(localCurrencyByCountry).find(([country]) => String(location || "").toLowerCase().includes(country))?.[1] || "TZS";
 const formatEquivalent = (amount: number, currency: string) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: currency === "TZS" || currency === "UGX" ? 0 : 2 }).format(amount); } catch { return `${amount.toLocaleString()} ${currency}`; } };
 
 const weightInGrams = (weight: number, unit: string): number => {
