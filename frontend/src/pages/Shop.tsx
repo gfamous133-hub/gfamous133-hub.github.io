@@ -52,6 +52,8 @@ interface CloudinarySignature {
   signature: string;
 }
 
+interface PiRates { piUsd: number; rates: Record<string, number>; updatedAt: string; stale?: boolean; }
+
 interface ListingFilters {
   mineralType: string;
   location: string;
@@ -71,7 +73,7 @@ const initialForm: ListingForm = {
   weight: "",
   weightUnit: "kg",
   price: "",
-  currency: "TZS",
+  currency: "PI",
   phone: "",
   whatsapp: "",
 };
@@ -85,7 +87,7 @@ const initialFilters: ListingFilters = {
   maxWeightUnit: "g",
   minPrice: "",
   maxPrice: "",
-  currency: "ALL",
+  currency: "PI",
 };
 
 const MAX_IMAGES = 5;
@@ -157,6 +159,10 @@ const buttonStyle = {
   fontWeight: "bold" as const,
 };
 
+const localCurrencyByCountry: Record<string, string> = { tanzania: "TZS", kenya: "KES", uganda: "UGX", rwanda: "RWF", burundi: "BIF", "democratic republic of the congo": "CDF", zambia: "ZMW", malawi: "MWK", mozambique: "MZN", "south africa": "ZAR", nigeria: "NGN", ghana: "GHS", ethiopia: "ETB", "united states": "USD", usa: "USD", canada: "CAD", "united kingdom": "GBP", uk: "GBP", france: "EUR", germany: "EUR", spain: "EUR", portugal: "EUR", china: "CNY", india: "INR", japan: "JPY", australia: "AUD", "united arab emirates": "AED" };
+const getLocalCurrency = (location?: string) => Object.entries(localCurrencyByCountry).find(([country]) => String(location || "").toLowerCase().includes(country))?.[1] || "USD";
+const formatEquivalent = (amount: number, currency: string) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: currency === "TZS" || currency === "UGX" ? 0 : 2 }).format(amount); } catch { return `${amount.toLocaleString()} ${currency}`; } };
+
 const weightInGrams = (weight: number, unit: string): number => {
   return unit.toLowerCase() === "kg" ? weight * 1000 : weight;
 };
@@ -175,6 +181,7 @@ const Shop = () => {
   } = useAuth();
 
   const [listings, setListings] = useState<MineralListing[]>([]);
+  const [piRates, setPiRates] = useState<PiRates | null>(null);
   const [form, setForm] = useState<ListingForm>(initialForm);
   const [filters, setFilters] = useState<ListingFilters>(initialFilters);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -219,6 +226,10 @@ const Shop = () => {
 
   useEffect(() => {
     void fetchListings();
+    const loadRates = () => axiosClient.get("/marketplace-payments/rates").then((response) => setPiRates(response.data)).catch(() => setPiRates(null));
+    void loadRates();
+    const timer = window.setInterval(() => { void loadRates(); }, 60000);
+    return () => window.clearInterval(timer);
   }, [fetchListings]);
 
   useEffect(() => {
@@ -332,6 +343,7 @@ const Shop = () => {
   };
 
   const filteredListings = listings.filter((listing) => {
+    if (String(listing.currency || "").toUpperCase() !== "PI") return false;
     const mineralSearch = filters.mineralType.trim().toLowerCase();
     const locationSearch = filters.location.trim().toLowerCase();
 
@@ -618,9 +630,7 @@ const Shop = () => {
       `WhatsApp: ${form.whatsapp.trim()}`,
       `Picha / Images: ${selectedFiles.length}`,
       "",
-      form.currency === "PI"
-        ? "TAHADHARI: Bei ya Pi ni taarifa ya bei tu. Malipo ya Pi bado hayajawezeshwa kwenye GFAMOUS."
-        : "Hakikisha taarifa zote ni sahihi. Tangazo litaingia kwenye ukaguzi wa admin.",
+      "Bei na malipo ya GFAMOUS ni Pi (π) pekee. Thamani ya USD na sarafu ya eneo ni makadirio tu.",
       "",
       "Bonyeza OK kutuma au Cancel kurudi kurekebisha."
     ];
@@ -992,11 +1002,7 @@ const Shop = () => {
               onChange={handleFilterChange}
               style={inputStyle}
             >
-              <option value="ALL">{t("allCurrencies")}</option>
-              <option value="TZS">TZS</option>
-              <option value="USD">USD</option>
-              <option value="EUR">EUR</option>
-              <option value="PI">Pi</option>
+              <option value="PI">Pi (π) only</option>
             </select>
 
             <label htmlFor="filterMinPrice">{t("minPrice")}</label>
@@ -1140,10 +1146,20 @@ const Shop = () => {
                     {listing.weightUnit}
                   </p>
 
-                  <p>
+                  <p style={{ marginBottom: 3 }}>
                     <strong>{t("price")}:</strong>{" "}
-                    {listing.price.toLocaleString()} {listing.currency}
+                    {listing.price.toLocaleString(undefined, { maximumFractionDigits: 7 })} π
                   </p>
+                  {piRates && (() => {
+                    const usd = Number(listing.price) * piRates.piUsd;
+                    const localCurrency = getLocalCurrency(listing.location);
+                    const localRate = piRates.rates?.[localCurrency];
+                    return <div style={{ color: "#666", fontSize: 13, marginBottom: 10 }}>
+                      <div>≈ {formatEquivalent(usd, "USD")}</div>
+                      {localRate && <div>≈ {formatEquivalent(usd * localRate, localCurrency)}</div>}
+                      <small>Indicative value only · {new Date(piRates.updatedAt).toLocaleString()}</small>
+                    </div>;
+                  })()}
 
                   <p>
                     <strong>{t("sellerContact")}:</strong> {listing.phone || listing.contact || "—"}<br />
@@ -1317,18 +1333,7 @@ const Shop = () => {
             />
 
             <label htmlFor="currency">{t("currency")}</label>
-            <select
-              id="currency"
-              name="currency"
-              value={form.currency}
-              onChange={handleInputChange}
-              style={inputStyle}
-            >
-              <option value="TZS">{t("tzs")}</option>
-              <option value="USD">{t("usd")}</option>
-              <option value="EUR">EUR</option>
-              <option value="PI">Pi</option>
-            </select>
+            <input id="currency" value="Pi (π) — malipo ya Pi pekee" readOnly style={{ ...inputStyle, background: "#fff8e5", fontWeight: 700 }} />
 
             <label htmlFor="phone">{t("sellerContact")} *</label>
             <input
