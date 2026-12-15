@@ -204,6 +204,7 @@ const Shop = () => {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const fetchListings = useCallback(async () => {
     setIsLoadingListings(true);
@@ -326,10 +327,8 @@ const Shop = () => {
   ) => {
     const { name, value } = event.target;
 
-    setForm((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+    setForm((previous) => ({ ...previous, [name]: value }));
+    setFieldErrors((previous) => ({ ...previous, [name]: "" }));
   };
 
   const handleFilterChange = (
@@ -441,6 +440,7 @@ const Shop = () => {
     }
 
     setSelectedFiles(files);
+    setFieldErrors((previous) => ({ ...previous, images: files.length ? "" : previous.images }));
   };
     // Upload images directly from the phone to Cloudinary.
   const uploadImages = async (files: File[]): Promise<string[]> => {
@@ -580,25 +580,24 @@ const Shop = () => {
     const weight = Number(form.weight);
     const price = Number(form.price);
 
-    if (!form.mineralType.trim() || !form.description.trim()) {
-      setError(t("fillMineralDescription"));
+    const errors: Record<string, string> = {};
+    const requiredMessage = language === "sw" ? "Tafadhali jaza sehemu hii." : "This field is required.";
+    if (!form.mineralType.trim()) errors.mineralType = requiredMessage;
+    if (!form.description.trim()) errors.description = requiredMessage;
+    if (!form.location.trim()) errors.location = requiredMessage;
+    if (!form.phone.trim()) errors.phone = requiredMessage;
+    if (!form.whatsapp.trim()) errors.whatsapp = requiredMessage;
+    if (!form.weight.trim() || !Number.isFinite(weight) || weight <= 0) errors.weight = language === "sw" ? "Weka uzito sahihi unaozidi sifuri." : "Enter a valid weight greater than zero.";
+    if (!form.price.trim() || !Number.isFinite(price) || price <= 0) errors.price = language === "sw" ? "Weka bei sahihi inayozidi sifuri." : "Enter a valid price greater than zero.";
+    if (selectedFiles.length === 0) errors.images = language === "sw" ? "Pakia angalau picha moja ya madini. URL au link hairuhusiwi." : "Upload at least one mineral photo. URLs or links are not accepted.";
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      setError(language === "sw" ? "Rekebisha sehemu zilizoandikwa kwa rangi nyekundu kabla ya kutuma." : "Fix the fields marked in red before submitting.");
+      const first = Object.keys(errors)[0];
+      document.getElementById(first === "images" ? "imageFiles" : first)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-
-    if (!form.location.trim() || !form.phone.trim() || !form.whatsapp.trim()) {
-      setError(t("fillLocationContact"));
-      return;
-    }
-
-    if (!Number.isFinite(weight) || weight <= 0) {
-      setError(t("invalidWeight"));
-      return;
-    }
-
-    if (!Number.isFinite(price) || price <= 0) {
-      setError(t("invalidPrice"));
-      return;
-    }
+    setError("");
 
     if (selectedFiles.length > MAX_IMAGES) {
       setError(t("maxFiveImages"));
@@ -1225,7 +1224,7 @@ const Shop = () => {
               name="mineralType"
               value={form.mineralType}
               onChange={handleInputChange}
-              style={inputStyle}
+              style={{ ...inputStyle, borderColor: fieldErrors.mineralType ? "#dc2626" : inputStyle.border }}
               required
             >
               <option value="">Chagua aina ya madini / Select mineral</option>
@@ -1244,6 +1243,8 @@ const Shop = () => {
               style={{ ...inputStyle, minHeight: "100px" }}
               required
             />
+            {fieldErrors.description && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.description}</p>}
+            {fieldErrors.mineralType && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.mineralType}</p>}
 
             <label htmlFor="locationPreset">Chagua eneo (hiari)</label>
             <select
@@ -1285,9 +1286,10 @@ const Shop = () => {
               value={form.location}
               onChange={handleInputChange}
               placeholder={t("locationPlaceholder")}
-              style={inputStyle}
+              style={{ ...inputStyle, borderColor: fieldErrors.location ? "#dc2626" : inputStyle.border }}
               required
             />
+            {fieldErrors.location && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.location}</p>}
 
             <label htmlFor="weight">{t("weight")} *</label>
             <input
@@ -1299,9 +1301,10 @@ const Shop = () => {
               value={form.weight}
               onChange={handleInputChange}
               placeholder={t("weightPlaceholder")}
-              style={inputStyle}
+              style={{ ...inputStyle, borderColor: fieldErrors.weight ? "#dc2626" : inputStyle.border }}
               required
             />
+            {fieldErrors.weight && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.weight}</p>}
 
             <label htmlFor="weightUnit">{t("weightUnit")}</label>
             <select
@@ -1325,9 +1328,10 @@ const Shop = () => {
               value={form.price}
               onChange={handleInputChange}
               placeholder={t("pricePlaceholder")}
-              style={inputStyle}
+              style={{ ...inputStyle, borderColor: fieldErrors.price ? "#dc2626" : inputStyle.border }}
               required
             />
+            {fieldErrors.price && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.price}</p>}
 
             <label htmlFor="currency">Sarafu ya bei ya muuzaji / Seller price currency</label>
             <select id="currency" name="currency" value={form.currency} onChange={handleInputChange} style={inputStyle} required>
@@ -1373,9 +1377,10 @@ const Shop = () => {
               value={form.phone}
               onChange={handleInputChange}
               placeholder="+255 7XX XXX XXX"
-              style={inputStyle}
+              style={{ ...inputStyle, borderColor: fieldErrors.phone ? "#dc2626" : inputStyle.border }}
               required
             />
+            {fieldErrors.phone && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.phone}</p>}
 
             <label htmlFor="whatsapp">WhatsApp Number *</label>
             <input
@@ -1386,13 +1391,12 @@ const Shop = () => {
               value={form.whatsapp}
               onChange={handleInputChange}
               placeholder="+255 7XX XXX XXX"
-              style={inputStyle}
+              style={{ ...inputStyle, borderColor: fieldErrors.whatsapp ? "#dc2626" : inputStyle.border }}
               required
             />
+            {fieldErrors.whatsapp && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.whatsapp}</p>}
 
-            <label htmlFor="imageFiles">
-              {t("chooseImages")}
-            </label>
+            <label htmlFor="imageFiles">{language === "sw" ? "Picha za madini *" : "Mineral photos *"}</label>
             <input
               ref={fileInputRef}
               id="imageFiles"
@@ -1400,9 +1404,13 @@ const Shop = () => {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
+              required
+              aria-invalid={!!fieldErrors.images}
               onChange={handleFileChange}
-              style={inputStyle}
+              style={{ ...inputStyle, borderColor: fieldErrors.images ? "#dc2626" : inputStyle.border }}
             />
+            <p style={{ fontSize: 13, color: "#64748b" }}>{language === "sw" ? "Chagua picha halisi kutoka Gallery: JPG, PNG au WEBP; picha 1–5; kila moja hadi MB 5. Usiweke URL/link." : "Choose actual photos from your gallery: JPG, PNG or WEBP; 1–5 photos; max 5 MB each. Do not paste URLs/links."}</p>
+            {fieldErrors.images && <p role="alert" style={{ color: "#dc2626", fontWeight: 700 }}>{fieldErrors.images}</p>}
 
             <p style={{ fontSize: "13px", color: "#666" }}>
               {t("imageRules")}
