@@ -20,6 +20,9 @@ interface MineralListing {
   weightUnit: string;
   price: number;
   currency: string;
+  askingPrice?: number;
+  askingCurrency?: string;
+  gcvUsdPerPi?: number;
   contact?: string;
   phone?: string;
   whatsapp?: string;
