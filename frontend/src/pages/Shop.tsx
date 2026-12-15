@@ -1187,103 +1187,19 @@ const Shop = () => {
                       {favoriteIds.includes(getListingId(listing)) ? "★" : "☆"}
                     </button>
                   </div>
-                  <p style={{ color: listing.sellerOnline ? "#16803c" : "#777", fontWeight: 700, fontSize: "0.88rem", margin: "4px 0 8px" }} aria-label="Seller availability">
-                    {listing.sellerOnline
-                      ? (language === "sw" ? "● Muuzaji yupo mtandaoni" : "● Seller online")
-                      : (language === "sw"
-                        ? `○ Muuzaji hayupo mtandaoni${listing.sellerLastSeenAt ? ` · Alionekana ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : ""}`
-                        : `○ Seller offline${listing.sellerLastSeenAt ? ` · Last seen ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : ""}`)}
-                  </p>
-                  <p style={{ color: listing.sellerVerificationStatus === "verified" ? "#167647" : "#8a641c", fontWeight: 700, fontSize: "0.9rem" }}>
+                  <p style={{ color: listing.sellerVerificationStatus === "verified" ? "#167647" : "#8a641c", fontWeight: 700, fontSize: 13, margin: "4px 0 8px" }}>
                     {listing.sellerVerificationStatus === "verified"
-                      ? (language === "sw" ? "✓ Muuzaji amethibitishwa utambulisho na GFAMOUS" : "✓ Seller identity verified by GFAMOUS")
-                      : (language === "sw" ? "Muuzaji: hajathibitishwa utambulisho na GFAMOUS" : "Seller identity: not verified by GFAMOUS")}
+                      ? (language === "sw" ? "✓ Muuzaji amethibitishwa" : "✓ Verified seller")
+                      : (language === "sw" ? "Muuzaji hajathibitishwa" : "Seller not verified")}
                   </p>
-                  <p style={{ fontSize: 12, color: "#667085", marginTop: -4 }}>
-                    {language === "sw"
-                      ? "Uthibitisho wa muuzaji hauhakikishi aina, uzito, ubora au uwepo wa madini. Omba ukaguzi huru kabla ya kulipa."
-                      : "Seller verification does not certify mineral type, weight, purity or availability. Request an independent inspection before paying."}
+                  <p><strong>{t("location")}:</strong> {listing.location}</p>
+                  <p><strong>{t("weight")}:</strong> {listing.weight} {listing.weightUnit}</p>
+                  <p style={{ marginBottom: 4 }}>
+                    <strong>{t("price")}:</strong> {listing.price.toLocaleString(undefined, { maximumFractionDigits: 7 })} π
                   </p>
-
-                  <p>{listing.description}</p>
-
-                  <p>
-                    <strong>{t("location")}:</strong> {listing.location}
-                    {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
-                      <>{" · "}<a href={`https://www.google.com/maps?q=${listing.latitude},${listing.longitude}`} target="_blank" rel="noreferrer">Fungua ramani</a></>
-                    )}
-                  </p>
-
-                  <p>
-                    <strong>{t("weight")}:</strong> {listing.weight}{" "}
-                    {listing.weightUnit}
-                  </p>
-                  {listing.mineralType.toLowerCase().includes("gold") && goldMarketPrice && (
-                    <div style={{ background: "#fff8e5", border: "1px solid #e5c66c", borderRadius: 8, padding: 10, margin: "8px 0", fontSize: 13 }}>
-                      <strong>24K global spot reference / Rejea ya soko (24K):</strong><br />
-                      {formatEquivalent(goldMarketPrice.priceUsdPerGram * weightInGrams(Number(listing.weight), listing.weightUnit || "g"), "USD")}
-                      {piRates?.rates?.TZS ? <> · {formatEquivalent(goldMarketPrice.priceUsdPerGram * weightInGrams(Number(listing.weight), listing.weightUnit || "g") * piRates.rates.TZS, "TZS")}</> : null}
-                      <div style={{ color: "#6b6250" }}>Reference only; actual value depends on karat/purity, testing, condition and seller terms.</div>
-                    </div>
-                  )}
-
-                  <p style={{ marginBottom: 3 }}>
-                    <strong>{t("price")}:</strong>{" "}
-                    {listing.price.toLocaleString(undefined, { maximumFractionDigits: 7 })} π
-                  </p>
-                  {listing.askingPrice && listing.askingCurrency && (
-                    <div style={{ color: "#5f6470", fontSize: 13, marginBottom: 10 }}>
-                      <div>Bei ya muuzaji / Seller price: <strong>{formatEquivalent(Number(listing.askingPrice), listing.askingCurrency)}</strong></div>
-                      <small>Imehesabiwa kwa GCV: USD 314,159 = 1 π · GCV ni thamani ya jamii, si kiwango rasmi.</small>
-                    </div>
-                  )}
-
-                  <p>
-                    <strong>{t("sellerContact")}:</strong> {listing.phone || listing.contact || "—"}<br />
-                    <strong>WhatsApp:</strong> {listing.whatsapp || listing.phone || listing.contact || "—"}
-                  </p>
-
                   <button type="button" onClick={() => { setSelectedListing(listing); setSelectedImageIndex(0); }} style={{ ...buttonStyle, background: "#344054", marginTop: 8, width: "100%" }}>
                     {language === "sw" ? "Tazama maelezo yote" : "View full details"}
                   </button>
-                  <button type="button" onClick={() => void shareListing(listing)} style={{ ...buttonStyle, background: "#475467", marginTop: 8, width: "100%" }}>
-                    {language === "sw" ? "Shiriki tangazo" : "Share listing"}
-                  </button>
-                  <button type="button" onClick={() => void handleCreateOrder(listing)} disabled={!!creatingOrderId} style={{ ...buttonStyle, background: "#b8860b", marginTop: "10px", width: "100%", opacity: creatingOrderId === (listing._id || listing.id) ? 0.65 : 1 }}>
-                    {creatingOrderId === (listing._id || listing.id)
-                      ? (language === "sw" ? "Inatuma ombi..." : "Sending request...")
-                      : language === "sw" ? "Chat sasa" : language === "fr" ? "Discuter maintenant" : language === "ar" ? "ابدأ المحادثة" : language === "zh" ? "立即聊天" : language === "es" ? "Chatear ahora" : language === "pt" ? "Conversar agora" : "Chat now"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleReport(listing)}
-                    style={{
-                      ...buttonStyle,
-                      background: "#8b2929",
-                      marginTop: "8px",
-                    }}
-                  >
-                    {t("report")}
-                  </button>
-                  <button type="button" onClick={() => void handleInspectionRequest(listing)} style={{ ...buttonStyle, background: "#8a641c", marginTop: "8px", width: "100%" }}>
-                    {language === "sw" ? "Omba ukaguzi huru" : language === "fr" ? "Demander une inspection" : language === "ar" ? "طلب فحص مستقل" : language === "zh" ? "申请独立检验" : language === "es" ? "Solicitar inspección" : language === "pt" ? "Solicitar inspeção" : "Request independent inspection"}
-                  </button>
-                  {inspectionTargetId === (listing._id || listing.id) && (
-                    <form onSubmit={(event) => void submitInspectionRequest(event, inspectionTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff8e5", borderRadius: 8 }}>
-                      <label htmlFor={`inspection-reason-${listing._id || listing.id}`}>{language === "sw" ? "Eleza unachotaka kikaguliwe" : "What should be inspected?"}</label>
-                      <textarea id={`inspection-reason-${listing._id || listing.id}`} value={inspectionReason} onChange={(event) => setInspectionReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
-                      <button type="submit" disabled={isSubmittingAction || !inspectionReason.trim()} style={{ ...buttonStyle, opacity: isSubmittingAction || !inspectionReason.trim() ? 0.6 : 1 }}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ombi la ukaguzi" : "Submit inspection request")}</button>
-                      <button type="button" onClick={() => setInspectionTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
-                    </form>
-                  )}
-                  {reportTargetId === (listing._id || listing.id) && (
-                    <form onSubmit={(event) => void submitReport(event, reportTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff0f0", borderRadius: 8 }}>
-                      <label htmlFor={`report-reason-${listing._id || listing.id}`}>{language === "sw" ? "Sababu ya kuripoti tangazo" : "Why are you reporting this listing?"}</label>
-                      <textarea id={`report-reason-${listing._id || listing.id}`} value={reportReason} onChange={(event) => setReportReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
-                      <button type="submit" disabled={isSubmittingAction || !reportReason.trim()} style={{ ...buttonStyle, background: "#8b2929", opacity: isSubmittingAction || !reportReason.trim() ? 0.6 : 1 }}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ripoti" : "Submit report")}</button>
-                      <button type="button" onClick={() => setReportTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
-                    </form>
-                  )}
                 </div>
               </article>
             ))}
@@ -1626,11 +1542,39 @@ const Shop = () => {
             <p><strong>{t("location")}:</strong> {selectedListing.location}</p>
             <p><strong>{t("weight")}:</strong> {selectedListing.weight} {selectedListing.weightUnit}</p>
             <p><strong>{t("price")}:</strong> {Number(selectedListing.price).toLocaleString(undefined, { maximumFractionDigits: 7 })} π</p>
+            {selectedListing.mineralType.toLowerCase().includes("gold") && goldMarketPrice && (
+              <div style={{ background: "#fff8e5", border: "1px solid #e5c66c", borderRadius: 8, padding: 10, margin: "8px 0", fontSize: 13 }}>
+                <strong>24K market reference / Rejea ya soko (24K):</strong><br />
+                {formatEquivalent(goldMarketPrice.priceUsdPerGram * weightInGrams(Number(selectedListing.weight), selectedListing.weightUnit || "g"), "USD")}
+                {piRates?.rates?.TZS ? <> · {formatEquivalent(goldMarketPrice.priceUsdPerGram * weightInGrams(Number(selectedListing.weight), selectedListing.weightUnit || "g") * piRates.rates.TZS, "TZS")}</> : null}
+                <div style={{ color: "#6b6250" }}>{language === "sw" ? "Rejea tu; thamani halisi hutegemea karati, usafi na vipimo." : "Reference only; actual value depends on karat, purity and testing."}</div>
+              </div>
+            )}
+            {selectedListing.askingPrice && selectedListing.askingCurrency && <p><strong>{language === "sw" ? "Bei ya muuzaji" : "Seller asking price"}:</strong> {formatEquivalent(Number(selectedListing.askingPrice), selectedListing.askingCurrency)}</p>}
+
             {selectedListing.askingPrice && selectedListing.askingCurrency && <p><strong>{language === "sw" ? "Bei ya muuzaji" : "Seller asking price"}:</strong> {formatEquivalent(Number(selectedListing.askingPrice), selectedListing.askingCurrency)}</p>}
             <p><strong>{t("sellerContact")}:</strong> {selectedListing.phone || selectedListing.contact || "—"} · <strong>WhatsApp:</strong> {selectedListing.whatsapp || selectedListing.phone || "—"}</p>
             <p style={{ color: "#8a641c", fontSize: 13 }}>{language === "sw" ? "Tangazo limeidhinishwa kuonekana sokoni; hii si uthibitisho wa kitaalamu wa ubora au uhalisia wa madini." : "This listing was approved for marketplace display; this is not professional certification of mineral quality or authenticity."}</p>
             <button type="button" onClick={() => { const item = selectedListing; setSelectedListing(null); void handleCreateOrder(item); }} style={{ ...buttonStyle, width: "100%", background: "#b8860b" }}>{language === "sw" ? "Chat na muuzaji" : "Chat with seller"}</button>
             <button type="button" onClick={() => void shareListing(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#475467" }}>{language === "sw" ? "Shiriki tangazo" : "Share listing"}</button>
+            <button type="button" onClick={() => handleReport(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#8b2929" }}>{language === "sw" ? "Ripoti tangazo" : "Report listing"}</button>
+            {reportTargetId === getListingId(selectedListing) && (
+              <form onSubmit={(event) => void submitReport(event, reportTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff0f0", borderRadius: 8 }}>
+                <label htmlFor="modal-report-reason">{language === "sw" ? "Sababu ya kuripoti" : "Reason for report"}</label>
+                <textarea id="modal-report-reason" value={reportReason} onChange={(event) => setReportReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
+                <button type="submit" disabled={isSubmittingAction || !reportReason.trim()} style={{ ...buttonStyle, background: "#8b2929" }}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ripoti" : "Submit report")}</button>
+                <button type="button" onClick={() => setReportTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
+              </form>
+            )}
+            <button type="button" onClick={() => handleInspectionRequest(selectedListing)} style={{ ...buttonStyle, width: "100%", marginTop: 8, background: "#8a641c" }}>{language === "sw" ? "Omba ukaguzi huru" : "Request independent inspection"}</button>
+            {inspectionTargetId === getListingId(selectedListing) && (
+              <form onSubmit={(event) => void submitInspectionRequest(event, inspectionTargetId)} style={{ marginTop: 10, padding: 12, background: "#fff8e5", borderRadius: 8 }}>
+                <label htmlFor="modal-inspection-reason">{language === "sw" ? "Eleza unachotaka kikaguliwe" : "What should be inspected?"}</label>
+                <textarea id="modal-inspection-reason" value={inspectionReason} onChange={(event) => setInspectionReason(event.target.value)} maxLength={1000} required style={{ ...inputStyle, minHeight: 75 }} />
+                <button type="submit" disabled={isSubmittingAction || !inspectionReason.trim()} style={buttonStyle}>{isSubmittingAction ? (language === "sw" ? "Inatuma..." : "Sending...") : (language === "sw" ? "Tuma ombi" : "Submit request")}</button>
+                <button type="button" onClick={() => setInspectionTargetId("")} style={{ ...buttonStyle, marginLeft: 8, background: "#666" }}>{language === "sw" ? "Ghairi" : "Cancel"}</button>
+              </form>
+            )}
           </div>
         </div>
       )}
