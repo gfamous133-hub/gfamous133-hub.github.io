@@ -204,6 +204,7 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
       const moderator = isModerator(user);
       const isBuyer = order.buyerUid === user.uid;
       const isSeller = order.sellerUid === user.uid;
+      if (status === "completed" && order.paymentStatus !== "paid") return res.status(409).json({ error: "Payment must be confirmed before this order can be completed" });
       const allowed = moderator || (status === "cancelled" && isBuyer && order.status === "requested") || (status === "accepted" && isSeller && order.status === "requested") || (status === "rejected" && isSeller && order.status === "requested") || (status === "completed" && (isBuyer || isSeller) && order.status === "accepted");
       if (!allowed) return res.status(403).json({ error: "You are not allowed to change this order status" });
       await orders.updateOne({ _id: order._id, status: order.status }, { $set: { status, updatedAt: new Date() } });
