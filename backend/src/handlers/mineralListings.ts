@@ -578,6 +578,31 @@ export default function mountMineralListingEndpoints(router: Router) {
     }
   });
 
+  // Seller identity status is set manually by moderators only after off-platform identity checks.
+  router.patch("/:id/seller-verification", async (req, res) => {
+    try {
+      const moderator = req.session.currentUser;
+      if (!isModerator(moderator)) return res.status(403).json({ error: "Moderator access required" });
+      const listingId = req.params.id;
+      const status = String(req.body?.status || "");
+      if (!ObjectId.isValid(listingId)) return res.status(400).json({ error: "Invalid listing ID" });
+      if (!["verified", "unverified"].includes(status)) return res.status(400).json({ error: "Status must be verified or unverified" });
+      const listings = req.app.locals.mineralListingCollection;
+      if (!listings) return res.status(503).json({ error: "Database unavailable" });
+      const listing = await listings.findOne({ _id: new ObjectId(listingId) });
+      if (!listing) return res.status(404).json({ error: "Listing not found" });
+      if (!listing.sellerUid) return res.status(409).json({ error: "Seller Pi UID is missing; identity cannot be verified for this account" });
+      await listings.updateMany(
+        { sellerUid: listing.sellerUid },
+        { $set: { sellerVerificationStatus: status, sellerVerifiedBy: moderator.username, sellerVerifiedAt: new Date(), updatedAt: new Date() } }
+      );
+      return res.status(200).json({ message: "Seller verification status updated", status });
+    } catch (error) {
+      console.error("Failed to update seller verification:", error);
+      return res.status(500).json({ error: "Failed to update seller verification" });
+    }
+  });
+
   // Delete one approved listing - moderators only
   router.delete("/:id", async (req, res) => {
     try {
