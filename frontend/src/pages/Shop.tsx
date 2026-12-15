@@ -52,7 +52,7 @@ interface CloudinarySignature {
   signature: string;
 }
 
-interface PiRates { piUsd: number; rates: Record<string, number>; updatedAt: string; stale?: boolean; }
+interface PiRates { rates: Record<string, number>; gcvUsdPerPi: number; updatedAt: string; stale?: boolean; }
 
 interface ListingFilters {
   mineralType: string;
@@ -73,7 +73,7 @@ const initialForm: ListingForm = {
   weight: "",
   weightUnit: "kg",
   price: "",
-  currency: "PI",
+  currency: "TZS",
   phone: "",
   whatsapp: "",
 };
@@ -160,7 +160,7 @@ const buttonStyle = {
 };
 
 const localCurrencyByCountry: Record<string, string> = { tanzania: "TZS", kenya: "KES", uganda: "UGX", rwanda: "RWF", burundi: "BIF", "democratic republic of the congo": "CDF", zambia: "ZMW", malawi: "MWK", mozambique: "MZN", "south africa": "ZAR", nigeria: "NGN", ghana: "GHS", ethiopia: "ETB", "united states": "USD", usa: "USD", canada: "CAD", "united kingdom": "GBP", uk: "GBP", france: "EUR", germany: "EUR", spain: "EUR", portugal: "EUR", china: "CNY", india: "INR", japan: "JPY", australia: "AUD", "united arab emirates": "AED" };
-const getLocalCurrency = (location?: string) => Object.entries(localCurrencyByCountry).find(([country]) => String(location || "").toLowerCase().includes(country))?.[1] || "USD";
+const getLocalCurrency = (location?: string) => Object.entries(localCurrencyByCountry).find(([country]) => String(location || "").toLowerCase().includes(country))?.[1] || "TZS";
 const formatEquivalent = (amount: number, currency: string) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: currency === "TZS" || currency === "UGX" ? 0 : 2 }).format(amount); } catch { return `${amount.toLocaleString()} ${currency}`; } };
 
 const weightInGrams = (weight: number, unit: string): number => {
@@ -625,12 +625,12 @@ const Shop = () => {
       `Maelezo / Description: ${form.description.trim()}`,
       `Eneo / Location: ${form.location.trim()}`,
       `Uzito / Weight: ${weight} ${form.weightUnit}`,
-      `Bei / Asking price: ${price.toLocaleString()} ${form.currency}`,
+      `Bei ya muuzaji / Seller asking price: ${price.toLocaleString()} ${form.currency}`,
       `Simu / Contact: ${form.phone.trim()}`,
       `WhatsApp: ${form.whatsapp.trim()}`,
       `Picha / Images: ${selectedFiles.length}`,
       "",
-      "Bei na malipo ya GFAMOUS ni Pi (π) pekee. Thamani ya USD na sarafu ya eneo ni makadirio tu.",
+      "Bei uliyoingiza itabadilishwa kwa GCV ya USD 314,159 kwa Pi 1. Mnunuzi atalipa Pi pekee. GCV ni thamani ya jamii, si kiwango rasmi kilichohakikishwa.",
       "",
       "Bonyeza OK kutuma au Cancel kurudi kurekebisha."
     ];
@@ -655,8 +655,8 @@ const Shop = () => {
         longitude: formGpsPosition?.longitude,
         weight,
         weightUnit: form.weightUnit,
-        price,
-        currency: form.currency,
+        askingPrice: price,
+        askingCurrency: form.currency,
         phone: form.phone.trim(),
         whatsapp: form.whatsapp.trim(),
         imageUrls,
@@ -1150,16 +1150,12 @@ const Shop = () => {
                     <strong>{t("price")}:</strong>{" "}
                     {listing.price.toLocaleString(undefined, { maximumFractionDigits: 7 })} π
                   </p>
-                  {piRates && (() => {
-                    const usd = Number(listing.price) * piRates.piUsd;
-                    const localCurrency = getLocalCurrency(listing.location);
-                    const localRate = piRates.rates?.[localCurrency];
-                    return <div style={{ color: "#666", fontSize: 13, marginBottom: 10 }}>
-                      <div>≈ {formatEquivalent(usd, "USD")}</div>
-                      {localRate && <div>≈ {formatEquivalent(usd * localRate, localCurrency)}</div>}
-                      <small>Indicative value only · {new Date(piRates.updatedAt).toLocaleString()}</small>
-                    </div>;
-                  })()}
+                  {listing.askingPrice && listing.askingCurrency && (
+                    <div style={{ color: "#5f6470", fontSize: 13, marginBottom: 10 }}>
+                      <div>Bei ya muuzaji / Seller price: <strong>{formatEquivalent(Number(listing.askingPrice), listing.askingCurrency)}</strong></div>
+                      <small>Imehesabiwa kwa GCV: USD 314,159 = 1 π · GCV ni thamani ya jamii, si kiwango rasmi.</small>
+                    </div>
+                  )}
 
                   <p>
                     <strong>{t("sellerContact")}:</strong> {listing.phone || listing.contact || "—"}<br />
@@ -1332,8 +1328,39 @@ const Shop = () => {
               required
             />
 
-            <label htmlFor="currency">{t("currency")}</label>
-            <input id="currency" value="Pi (π) — malipo ya Pi pekee" readOnly style={{ ...inputStyle, background: "#fff8e5", fontWeight: 700 }} />
+            <label htmlFor="currency">Sarafu ya bei ya muuzaji / Seller price currency</label>
+            <select id="currency" name="currency" value={form.currency} onChange={handleInputChange} style={inputStyle} required>
+              <option value="TZS">Tanzanian Shilling (TZS)</option>
+              <option value="KES">Kenyan Shilling (KES)</option>
+              <option value="UGX">Ugandan Shilling (UGX)</option>
+              <option value="RWF">Rwandan Franc (RWF)</option>
+              <option value="BIF">Burundian Franc (BIF)</option>
+              <option value="ZMW">Zambian Kwacha (ZMW)</option>
+              <option value="MWK">Malawian Kwacha (MWK)</option>
+              <option value="USD">US Dollar (USD)</option>
+              <option value="EUR">Euro (EUR)</option>
+              <option value="GBP">British Pound (GBP)</option>
+              <option value="AED">UAE Dirham (AED)</option>
+              <option value="CNY">Chinese Yuan (CNY)</option>
+              <option value="INR">Indian Rupee (INR)</option>
+              <option value="JPY">Japanese Yen (JPY)</option>
+              <option value="AUD">Australian Dollar (AUD)</option>
+              <option value="ZAR">South African Rand (ZAR)</option>
+              <option value="NGN">Nigerian Naira (NGN)</option>
+              <option value="GHS">Ghanaian Cedi (GHS)</option>
+            </select>
+            <p style={{ marginTop: -8, color: "#5f6470", fontSize: 13 }}>
+              Mfumo utahesabu kiasi cha Pi kwa GCV. Mnunuzi atalipa Pi pekee.
+            </p>
+            {piRates && Number(form.price) > 0 && piRates.rates?.[form.currency] && (
+              <div style={{ background: "#fff8e7", border: "1px solid #e5c66c", borderRadius: 10, padding: 12, marginBottom: 14 }}>
+                <strong>Makadirio ya malipo / Estimated Pi amount</strong>
+                <div style={{ fontSize: 22, fontWeight: 800, color: "#8a650c" }}>
+                  {(Number(form.price) / piRates.rates[form.currency] / piRates.gcvUsdPerPi).toFixed(7)} π
+                </div>
+                <small>GCV reference: USD {piRates.gcvUsdPerPi.toLocaleString()} per Pi. Community valuation only.</small>
+              </div>
+            )}
 
             <label htmlFor="phone">{t("sellerContact")} *</label>
             <input
