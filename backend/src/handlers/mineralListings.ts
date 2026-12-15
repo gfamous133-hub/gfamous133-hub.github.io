@@ -462,9 +462,11 @@ export default function mountMineralListingEndpoints(router: Router) {
     }
   });
 
-  // Report an approved mineral listing
+  // Report an approved mineral listing. A signed-in account is required for accountability.
   router.post("/:id/report", async (req, res) => {
     try {
+      const reporter = req.session.currentUser;
+      if (!reporter) return res.status(401).json({ error: "Please sign in before reporting a listing" });
       const listingId = req.params.id;
 
       if (!ObjectId.isValid(listingId)) {
@@ -490,7 +492,7 @@ export default function mountMineralListingEndpoints(router: Router) {
       const reason = String(req.body.reason || "").trim();
       const evidenceImageUrls = req.body.evidenceImageUrls;
 
-      if (!reason) {
+      if (!reason || reason.length > 1000) {
         return res.status(400).json({
           error: "Please provide a report reason",
         });
@@ -500,22 +502,79 @@ export default function mountMineralListingEndpoints(router: Router) {
         return res.status(400).json({ error: "Evidence must contain up to 3 valid Cloudinary image URLs" });
       }
 
+      const existing = await reports.findOne({
+        listingId: new ObjectId(listingId),
+        reporterId: reporter._id,
+        status: { $in: ["open", "reviewing"] },
+      });
+      if (existing) return res.status(409).json({ error: "You already have an open report for this listing" });
+
       await reports.insertOne({
         listingId: new ObjectId(listingId),
+        sellerUid: listing.sellerUid || null,
+        sellerUsername: listing.sellerUsername || listing.sellerName || "Seller",
+        mineralType: listing.mineralType,
+        listingLocation: listing.location,
         reason,
         evidenceImageUrls: evidenceImageUrls || [],
-        reporterId: req.session.currentUser?._id || null,
-        reporterUsername: req.session.currentUser?.username || null,
+        reporterId: reporter._id,
+        reporterUid: reporter.uid,
+        reporterUsername: reporter.username,
         status: "open",
         createdAt: new Date(),
+        updatedAt: new Date(),
       });
 
       return res.status(201).json({
-        message: "Report submitted for review",
+        message: "Report submitted for moderator review",
       });
     } catch (error) {
       console.error("Error reporting listing:", error);
       return res.status(500).json({ error: "Failed to submit report" });
+    }
+  });
+
+  // Moderators can investigate reports and temporarily hide a disputed listing.
+  router.patch("/reports/:id/status", async (req, res) => {
+    try {
+      const moderator = req.session.currentUser;
+      if (!isModerator(moderator)) return res.status(403).json({ error: "Moderator access required" });
+      const reportId = req.params.id;
+      const action = String(req.body?.action || "");
+      if (!ObjectId.isValid(reportId)) return res.status(400).json({ error: "Invalid report ID" });
+      if (!["reviewing", "resolved", "dismissed", "hide_listing", "restore_listing"].includes(action)) {
+        return res.status(400).json({ error: "Unsupported report action" });
+      }
+      const reports = req.app.locals.reportCollection;
+      const listings = req.app.locals.mineralListingCollection;
+      if (!reports || !listings) return res.status(503).json({ error: "Database unavailable" });
+      const report = await reports.findOne({ _id: new ObjectId(reportId) });
+      if (!report) return res.status(404).json({ error: "Report not found" });
+
+      const now = new Date();
+      if (action === "hide_listing") {
+        const hidden = await listings.updateOne(
+          { _id: report.listingId, status: "approved" },
+          { $set: { status: "under_review", moderationNote: "Temporarily hidden while a fraud report is investigated", updatedAt: now } }
+        );
+        if (!hidden.matchedCount) return res.status(409).json({ error: "Listing is not currently approved; refresh and review its status" });
+      } else if (action === "restore_listing") {
+        const restored = await listings.updateOne(
+          { _id: report.listingId, status: "under_review" },
+          { $set: { status: "approved", moderationNote: "", restoredBy: moderator.username, restoredAt: now, updatedAt: now } }
+        );
+        if (!restored.matchedCount) return res.status(409).json({ error: "Listing is not under review and cannot be restored by this action" });
+      }
+
+      const nextStatus = action === "hide_listing" ? "reviewing" : action === "restore_listing" ? "resolved" : action;
+      await reports.updateOne(
+        { _id: new ObjectId(reportId) },
+        { $set: { status: nextStatus, moderatorAction: action, reviewedBy: moderator.username, reviewedAt: now, updatedAt: now } }
+      );
+      return res.status(200).json({ message: "Report action saved", status: nextStatus, action });
+    } catch (error) {
+      console.error("Failed to update report:", error);
+      return res.status(500).json({ error: "Failed to update report" });
     }
   });
 
