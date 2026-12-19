@@ -41,5 +41,6 @@
   },
   "resolutions": {
     "@mui/styled-engine": "npm:@mui/styled-engine-sc@^7.3.9"
-  }
+  },
+  "packageManager": "yarn@1.22.22"
 }
