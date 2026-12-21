@@ -9,6 +9,7 @@ type PaymentOrder = {
   listingSnapshot?: { mineralType?: string; location?: string; price?: number; currency?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
 };
 type Details = { paymentStatus: string; transactionId?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
+type PaymentReceipt = { receiptNumber: string; orderId: string; transactionId: string; buyerUsername?: string; sellerUsername?: string; mineralType?: string; location?: string; weight?: number | null; weightUnit?: string; amountPi: number; status: string; issuedAt: string | Date };
 
 const panel: React.CSSProperties = { marginTop: 14, padding: 14, border: "1px solid #d8aa35", borderRadius: 9, background: "#fff9e8" };
 function formatMoney(amount: number, currency: string) {
@@ -17,7 +18,7 @@ function formatMoney(amount: number, currency: string) {
 }
 
 export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { order: PaymentOrder; currentUid: string; onUpdated: () => void }) {
-  const [details, setDetails] = useState<Details | null>(null);
+  const [details, setDetails] = useState<Details | null>(null);\n  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -28,7 +29,7 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
   const load = async () => {
     try {
       const response = await axiosClient.get(`/marketplace-payments/details/${order._id}`);
-      setDetails(response.data);
+      setDetails(response.data);\n      if (response.data?.paymentStatus === "paid") {\n        try { const receiptResponse = await axiosClient.get(`/marketplace-payments/receipt/${order._id}`); setReceipt(receiptResponse.data); }\n        catch { setReceipt(null); }\n      } else { setReceipt(null); }
     } catch (e: any) { setError(e?.response?.data?.error || "Could not load payment details"); }
   };
   useEffect(() => {
@@ -71,6 +72,16 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
     } catch (e: any) { setError(e?.message || "Could not start Pi payment"); setBusy(false); }
   };
 
+  const printReceipt = () => {
+    if (!receipt) return;
+    const popup = window.open("", "_blank", "width=720,height=800");
+    if (!popup) { setError("Ruhusu pop-up ili kufungua risiti."); return; }
+    const safe = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] || char));
+    const issued = new Date(receipt.issuedAt).toLocaleString();
+    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${safe(receipt.receiptNumber)}</title><style>body{font-family:Arial,sans-serif;max-width:680px;margin:32px auto;padding:24px;color:#222}h1{color:#9a6c08}table{width:100%;border-collapse:collapse}td{padding:10px;border-bottom:1px solid #ddd}td:first-child{font-weight:bold;width:42%}.verified{color:#16723b;font-weight:bold}@media print{button{display:none}}</style></head><body><h1>GFAMOUS MINERAL MARKET</h1><h2>Payment receipt / Risiti ya malipo</h2><p class="verified">PAID · VERIFIED BY PI NETWORK</p><table><tr><td>Receipt number</td><td>${safe(receipt.receiptNumber)}</td></tr><tr><td>Order ID</td><td>${safe(receipt.orderId)}</td></tr><tr><td>Pi transaction ID</td><td>${safe(receipt.transactionId)}</td></tr><tr><td>Buyer</td><td>${safe(receipt.buyerUsername || receipt.buyerUid)}</td></tr><tr><td>Seller</td><td>${safe(receipt.sellerUsername || receipt.sellerUid)}</td></tr><tr><td>Mineral</td><td>${safe(receipt.mineralType)}</td></tr><tr><td>Location</td><td>${safe(receipt.location)}</td></tr><tr><td>Weight</td><td>${safe(receipt.weight ?? "Not recorded")} ${safe(receipt.weightUnit)}</td></tr><tr><td>Amount paid</td><td>${safe(receipt.amountPi)} π</td></tr><tr><td>Date issued</td><td>${safe(issued)}</td></tr></table><p>This receipt confirms Pi payment verification. It is not proof of mineral inspection, ownership transfer, or physical handover.</p><button onclick="window.print()">Print / Save as PDF</button></body></html>`);
+    popup.document.close();
+  };
+
   const completeOrder = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -108,6 +119,13 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
     {message && <p role="status" style={{ color: "#155724" }}>{message}</p>}
     {details?.paymentStatus === "paid" && <>
       <p><strong>Pi payment confirmed.</strong> {details.transactionId ? `Transaction: ${details.transactionId}` : ""}</p>
+      {receipt ? <div style={{ margin: "10px 0", padding: 12, background: "#fff", border: "1px solid #b7d7bd", borderRadius: 8 }}>
+        <strong style={{ color: "#176b35" }}>Official payment receipt · PAID VERIFIED</strong>
+        <p style={{ margin: "6px 0" }}>Receipt No: <strong>{receipt.receiptNumber}</strong></p>
+        <p style={{ margin: "4px 0", fontSize: 13 }}>Transaction ID: <span style={{ overflowWrap: "anywhere" }}>{receipt.transactionId}</span></p>
+        <p style={{ margin: "4px 0", fontSize: 13 }}>Amount: <strong>{receipt.amountPi.toLocaleString(undefined, { maximumFractionDigits: 7 })} π</strong> · {new Date(receipt.issuedAt).toLocaleString()}</p>
+        <button type="button" onClick={printReceipt} style={{ marginTop: 7, padding: 9, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>View / Print receipt (PDF)</button>
+      </div> : <p style={{ fontSize: 13 }}>Risiti inatayarishwa / Receipt is being prepared. Refresh this order shortly.</p>}
       {order.status === "accepted" && <button type="button" disabled={busy} onClick={() => void completeOrder()} style={{ marginTop: 8, padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>Mark deal completed</button>}
     </>}
     {isBuyer && details?.paymentStatus !== "paid" && <button type="button" style={{ padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }} disabled={busy || String(order.listingSnapshot?.currency).toUpperCase() !== "PI"} onClick={() => void startPiPayment()}>{busy ? "Processing…" : "Pay with Pi π"}</button>}
