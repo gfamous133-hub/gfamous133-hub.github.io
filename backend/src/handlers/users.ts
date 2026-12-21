@@ -192,6 +192,8 @@ export default function mountUserEndpoints(router: Router) {
 
   router.post("/2fa/setup", async (req, res) => {
     if (!requireSignedIn(req, res)) return;
+    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser.uid + ":setup", 3);
+    if (retry) { res.setHeader("Retry-After", String(retry)); return res.status(429).json({ error: "too_many_attempts" }); }
     try {
       const secret = base32Encode(randomBytes(20));
       const encrypted = encryptSecret(secret);
@@ -210,6 +212,8 @@ export default function mountUserEndpoints(router: Router) {
 
   router.post("/2fa/enable", async (req, res) => {
     if (!requireSignedIn(req, res)) return;
+    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser.uid + ":enable", 5);
+    if (retry) { res.setHeader("Retry-After", String(retry)); return res.status(429).json({ error: "too_many_attempts" }); }
     try {
       const users = req.app.locals.userCollection;
       const account = await users.findOne({ uid: req.session.currentUser.uid });
@@ -228,6 +232,8 @@ export default function mountUserEndpoints(router: Router) {
 
   router.post("/2fa/disable", async (req, res) => {
     if (!requireSignedIn(req, res)) return;
+    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser.uid + ":disable", 5);
+    if (retry) { res.setHeader("Retry-After", String(retry)); return res.status(429).json({ error: "too_many_attempts" }); }
     try {
       const users = req.app.locals.userCollection;
       const account = await users.findOne({ uid: req.session.currentUser.uid, twoFactorEnabled: true });
