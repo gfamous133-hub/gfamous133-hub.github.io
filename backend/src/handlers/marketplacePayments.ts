@@ -123,6 +123,7 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
     if (order.buyerUid !== current.uid && order.sellerUid !== current.uid) return res.status(403).json({ error: "Order access denied" });
     return res.json({
       currency: "PI",
+      paymentsEnabled: process.env.PI_MARKETPLACE_PAYMENTS_ENABLED === "true",
       price: order.listingSnapshot?.price || 0,
       askingPrice: order.listingSnapshot?.askingPrice || 0,
       askingCurrency: order.listingSnapshot?.askingCurrency || "",
@@ -136,6 +137,9 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
 
   router.post("/pi/approve", async (req, res) => {
     try {
+      if (process.env.PI_MARKETPLACE_PAYMENTS_ENABLED !== "true") {
+        return res.status(503).json({ error: "Pi marketplace checkout is temporarily disabled until seller settlement is configured." });
+      }
       const current = user(req);
       if (!current) return res.status(401).json({ error: "Please sign in first" });
       const paymentId = String(req.body?.paymentId || "");
