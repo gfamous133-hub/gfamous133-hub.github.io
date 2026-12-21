@@ -1316,7 +1316,7 @@ const Shop = () => {
               onChange={handleFileChange}
               style={{ ...inputStyle, borderColor: fieldErrors.images ? "#dc2626" : inputStyle.border }}
             />
-            <p style={{ fontSize: 13, color: "#64748b" }}>{language === "sw" ? "Chagua picha halisi kutoka Gallery: JPG, PNG au WEBP; picha 1–5; kila moja hadi MB 5. Usiweke URL/link." : "Choose actual photos from your gallery: JPG, PNG or WEBP; 1–5 photos; max 5 MB each. Do not paste URLs/links."}</p>
+            <p style={{ fontSize: 13, color: "#64748b" }}>{language === "sw" ? "Chagua picha halisi kutoka Gallery: JPG, PNG au WEBP; hadi picha 5; kila moja hadi MB 5. Usiweke URL/link." : "Choose actual photos from your gallery: JPG, PNG or WEBP; up to 5 photos; max 5 MB each. Do not paste URLs/links."}</p>
             {fieldErrors.images && <p role="alert" style={{ color: "#dc2626", fontWeight: 700 }}>{fieldErrors.images}</p>}
 
             <p style={{ fontSize: "13px", color: "#666" }}>
