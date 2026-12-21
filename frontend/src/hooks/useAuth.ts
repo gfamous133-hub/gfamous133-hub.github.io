@@ -79,29 +79,22 @@ export const useAuth = () => {
     try {
       const piWindow = window as any;
 
-      // Do not call authenticate until the SDK has completed initialization.
-      const sdkReady = piWindow.__PI_SDK_READY;
-      if (!sdkReady || typeof sdkReady.then !== "function") {
-        throw new Error(
-          "Pi SDK haijaanzishwa. Funga ukurasa, fungua tena kupitia Pi Browser, kisha jaribu tena."
-        );
-      }
-
-      await sdkReady;
-
+      // main.tsx waits for Pi.init() before rendering the sign-in button.
+      // Call authenticate immediately in this click handler so Pi Browser
+      // receives the original user gesture and can open its consent dialog.
       const pi = piWindow.Pi;
       if (!pi || typeof pi.authenticate !== "function") {
         throw new Error(
-          "Pi SDK haijapatikana baada ya kuanzishwa. Hakikisha uko ndani ya Pi Browser na jaribu tena."
+          "Pi SDK haijapatikana. Hakikisha umefungua app ndani ya Pi Browser, kisha jaribu tena."
         );
       }
 
       const scopes = ["username", "payments"];
-
-      const authResult = await pi.authenticate(
+      const authentication = pi.authenticate(
         scopes,
         onIncompletePaymentFound
       );
+      const authResult = await authentication;
 
       if (!authResult?.accessToken || !authResult?.user?.uid) {
         throw new Error(
