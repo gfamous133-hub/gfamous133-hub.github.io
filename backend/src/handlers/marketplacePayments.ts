@@ -1,6 +1,7 @@
 import { Router } from "express";
 import axios from "axios";
 import { ObjectId } from "mongodb";
+import { randomBytes } from "crypto";
 import platformAPIClient from "../services/platformAPIClient";
 import { writeSecurityEvent } from "../services/auditLog";
 
@@ -55,6 +56,61 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
       }
       return res.status(503).json({ error: "Live gold market reference is temporarily unavailable" });
     }
+  });
+
+  // Receipts are created only after the Pi API confirms transaction verification and completion.
+  const issueReceipt = async (req: any, order: any, paymentId: string, txid: string) => {
+    const receipts = req.app.locals.paymentReceiptCollection;
+    if (!receipts) throw new Error("Payment receipt storage is unavailable");
+    const existing = await receipts.findOne({ orderId: String(order._id) });
+    if (existing) {
+      if (existing.transactionId !== txid) throw new Error("Order already has a receipt for a different transaction");
+      return existing;
+    }
+    const receipt = {
+      receiptNumber: `GFM-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(4).toString("hex").toUpperCase()}`,
+      orderId: String(order._id),
+      paymentId,
+      transactionId: txid,
+      buyerUid: order.buyerUid,
+      sellerUid: order.sellerUid,
+      buyerUsername: order.buyerUsername || "",
+      sellerUsername: order.sellerUsername || "",
+      mineralType: order.listingSnapshot?.mineralType || "Mineral",
+      location: order.listingSnapshot?.location || "",
+      weight: order.listingSnapshot?.weight ?? null,
+      weightUnit: order.listingSnapshot?.weightUnit || "",
+      amountPi: Number(order.listingSnapshot?.price),
+      currency: "PI",
+      status: "PAID_VERIFIED",
+      issuedAt: new Date(),
+    };
+    await receipts.updateOne(
+      { orderId: String(order._id) },
+      { $setOnInsert: receipt },
+      { upsert: true }
+    );
+    const saved = await receipts.findOne({ orderId: String(order._id) });
+    if (!saved || saved.transactionId !== txid) throw new Error("Could not safely issue the payment receipt");
+    await writeSecurityEvent(req, "payment_receipt_issued", order.buyerUid, {
+      orderId: String(order._id), receiptNumber: saved.receiptNumber, transactionId: txid
+    });
+    return saved;
+  };
+
+  router.get("/receipt/:orderId", async (req, res) => {
+    const current = user(req);
+    if (!current) return res.status(401).json({ error: "Please sign in first" });
+    if (!ObjectId.isValid(req.params.orderId)) return res.status(400).json({ error: "Invalid order ID" });
+    const orderId = req.params.orderId;
+    const orders = req.app.locals.orderCollection;
+    const order = await orders?.findOne({ _id: new ObjectId(orderId) });
+    if (!order) return res.status(404).json({ error: "Order not found" });
+    if (order.buyerUid !== current.uid && order.sellerUid !== current.uid) return res.status(403).json({ error: "Receipt access denied" });
+    if (order.paymentStatus !== "paid" || !order.transactionId) return res.status(404).json({ error: "A verified payment receipt is not available yet" });
+    const receipt = await req.app.locals.paymentReceiptCollection?.findOne({ orderId });
+    if (!receipt) return res.status(404).json({ error: "Receipt is being prepared. Please try again shortly." });
+    return res.json(receipt);
   });
 
   router.get("/details/:orderId", async (req, res) => {
@@ -121,8 +177,9 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
       if (order.paymentStatus === "paid" && order.transactionId === txid) return res.json({ paid: true, transactionId: txid, alreadyCompleted: true });
       await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/complete`, { txid });
       await orders.updateOne({ _id: order._id, piPaymentId: paymentId }, { $set: { paymentStatus: "paid", transactionId: txid, paidAt: new Date(), updatedAt: new Date() } });
+      const receipt = await issueReceipt(req, order, paymentId, txid);
       await writeSecurityEvent(req, "pi_payment_completed", current.uid, { orderId: String(order._id), paymentId: paymentId, transactionId: txid });
-      return res.json({ paid: true, transactionId: txid });
+      return res.json({ paid: true, transactionId: txid, receipt });
     } catch (error: any) {
       console.error("Marketplace Pi completion failed:", error?.response?.data || error);
       return res.status(502).json({ error: "Pi has not confirmed completion. The order remains unpaid." });
