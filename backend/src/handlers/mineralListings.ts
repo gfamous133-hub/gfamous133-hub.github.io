@@ -53,7 +53,10 @@ export default function mountMineralListingEndpoints(router: Router) {
       }
 
       const listings = await collection
-        .find({ status: "approved" })
+        .find(
+          { status: "approved" },
+          { projection: { phone: 0, whatsapp: 0, contact: 0 } }
+        )
         .sort({ createdAt: -1 })
         .toArray();
 
@@ -300,9 +303,6 @@ export default function mountMineralListingEndpoints(router: Router) {
         weightUnit,
         askingPrice,
         askingCurrency,
-        contact,
-        phone,
-        whatsapp,
         imageUrls,
       } = req.body;
 
@@ -314,8 +314,6 @@ export default function mountMineralListingEndpoints(router: Router) {
         !weightUnit ||
         askingPrice === undefined ||
         !askingCurrency ||
-        !(phone || contact) ||
-        !(whatsapp || phone || contact)
       ) {
         return res.status(400).json({
           error: "Please complete all required fields",
@@ -334,7 +332,10 @@ export default function mountMineralListingEndpoints(router: Router) {
         if (typeof url !== "string") return false;
 
         try {
-          return new URL(url).protocol === "https:";
+          const parsed = new URL(url);
+          return parsed.protocol === "https:" &&
+            parsed.hostname === "res.cloudinary.com" &&
+            parsed.pathname.includes("/gfamous/mineral-listings/");
         } catch {
           return false;
         }
@@ -396,9 +397,6 @@ export default function mountMineralListingEndpoints(router: Router) {
         askingPrice: sellerPrice,
         askingCurrency: sellerCurrency,
         gcvUsdPerPi: GCV_USD_PER_PI,
-        phone: String(phone || contact).trim(),
-        whatsapp: String(whatsapp || phone || contact).trim(),
-        contact: String(phone || contact).trim(),
         imageUrls: images,
         status: "pending",
         createdAt: new Date(),
