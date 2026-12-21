@@ -78,17 +78,22 @@ export const useAuth = () => {
 
     try {
       const piWindow = window as any;
-      const pi = piWindow.Pi;
 
-      if (!pi || typeof pi.authenticate !== "function") {
+      // Do not call authenticate until the SDK has completed initialization.
+      const sdkReady = piWindow.__PI_SDK_READY;
+      if (!sdkReady || typeof sdkReady.then !== "function") {
         throw new Error(
-          "Pi SDK haijapatikana. Hakikisha umefungua tovuti ndani ya Pi Browser na ujaribu tena."
+          "Pi SDK haijaanzishwa. Funga ukurasa, fungua tena kupitia Pi Browser, kisha jaribu tena."
         );
       }
 
-      // Wait for Pi.init() to finish before starting authentication.
-      if (piWindow.__PI_SDK_READY) {
-        await piWindow.__PI_SDK_READY;
+      await sdkReady;
+
+      const pi = piWindow.Pi;
+      if (!pi || typeof pi.authenticate !== "function") {
+        throw new Error(
+          "Pi SDK haijapatikana baada ya kuanzishwa. Hakikisha uko ndani ya Pi Browser na jaribu tena."
+        );
       }
 
       const scopes = ["username", "payments"];
