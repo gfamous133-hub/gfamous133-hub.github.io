@@ -1436,11 +1436,11 @@ const Shop = () => {
           <p>{t("footerContact")}: gfamous133@gmail.com</p>
 
           <p>
-            <a href="https://gfamous133-hub.github.io/demo/privacy-policy.html">
+            <a href="https://gfamous133-hub.github.io/privacy-policy.html">
               {t("privacy")}
             </a>
             {" | "}
-            <a href="https://gfamous133-hub.github.io/demo/terms-of-service.html">
+            <a href="https://gfamous133-hub.github.io/terms-of-service.html">
               {t("terms")}
             </a>
           </p>
