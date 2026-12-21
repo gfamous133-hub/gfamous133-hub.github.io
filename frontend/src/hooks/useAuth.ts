@@ -77,7 +77,8 @@ export const useAuth = () => {
     setIsLoading(true);
 
     try {
-      const pi = (window as any).Pi;
+      const piWindow = window as any;
+      const pi = piWindow.Pi;
 
       if (!pi || typeof pi.authenticate !== "function") {
         throw new Error(
@@ -85,12 +86,12 @@ export const useAuth = () => {
         );
       }
 
-      const scopes = [
-        "username",
-        "payments",
-        "roles",
-        "in_app_notifications",
-      ];
+      // Wait for Pi.init() to finish before starting authentication.
+      if (piWindow.__PI_SDK_READY) {
+        await piWindow.__PI_SDK_READY;
+      }
+
+      const scopes = ["username", "payments", "in_app_notifications"];
 
       const authResult = await pi.authenticate(
         scopes,
