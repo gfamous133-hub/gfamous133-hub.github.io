@@ -135,7 +135,7 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
     </>}
     {isBuyer && details?.paymentStatus !== "paid" && details?.paymentsEnabled === true && <button type="button" style={{ padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }} disabled={busy || String(order.listingSnapshot?.currency).toUpperCase() !== "PI"} onClick={() => void startPiPayment()}>{busy ? "Processing…" : "Pay with Pi π"}</button>}
     {isBuyer && details?.paymentStatus !== "paid" && details?.paymentsEnabled !== true && <p role="status" style={{ padding: 10, borderRadius: 7, background: "#fff0d6", color: "#754500" }}>Malipo ya Pi yamesitishwa kwa muda hadi mfumo wa kulipa wauzaji uwe tayari. Hakuna malipo mapya yanayopaswa kuanzishwa kwa sasa. / Pi checkout is temporarily disabled until seller settlement is configured.</p>}
-    {isBuyer && details?.paymentStatus !== "paid" && <details style={{ marginTop: 12, padding: 12, background: "#fff", border: "1px solid #ead9a9", borderRadius: 8 }}>
+    {isBuyer && details?.paymentStatus !== "paid" && details?.paymentsEnabled === true && {isBuyer && details?.paymentStatus !== "paid" && <details style={{ marginTop: 12, padding: 12, background: "#fff", border: "1px solid #ead9a9", borderRadius: 8 }}>
       <summary style={{ cursor: "pointer", fontWeight: 700, color: "#76520b" }}>Jinsi ya kulipia / How to pay</summary>
       <ol style={{ paddingLeft: 21, lineHeight: 1.55 }}>
         <li>Hakikisha muuzaji amekubali ombi lako la oda na kiasi cha Pi hapo juu ni sahihi.</li>
@@ -155,8 +155,9 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
         <li>Use Chat to arrange inspection and handover with the seller.</li>
       </ol>
       <p role="note" style={{ color: "#a40018", fontSize: 13, marginBottom: 0 }}><strong>Usalama:</strong> Usitume Pi kwa anwani ya wallet kwa mkono nje ya kitufe hiki. GFAMOUS haitakuomba wallet passphrase, private key au seed phrase. / Never pay manually outside this button or share your wallet passphrase, private key, or seed phrase.</p>
-    </details>}
-    {!isBuyer && <details style={{ marginTop: 12, padding: 12, background: "#fff", border: "1px solid #ead9a9", borderRadius: 8 }}>
+    </details>}}
+    {!isBuyer && details?.paymentsEnabled !== true && details?.paymentStatus !== "paid" && <p role="status" style={{ padding: 10, borderRadius: 7, background: "#fff0d6", color: "#754500" }}>Malipo na payout kwa muuzaji bado havijawashwa. Usikabidhi madini kwa kutegemea malipo ya GFAMOUS hadi mfumo uthibitishwe. / Seller settlement is not enabled. Do not hand over minerals expecting a GFAMOUS payment until the payout flow is verified.</p>}
+    {!isBuyer && details?.paymentsEnabled === true && Buyer && <details style={{ marginTop: 12, padding: 12, background: "#fff", border: "1px solid #ead9a9", borderRadius: 8 }}>
       <summary style={{ cursor: "pointer", fontWeight: 700, color: "#76520b" }}>Maelekezo kwa muuzaji / Seller guide</summary>
       <ol style={{ paddingLeft: 21, lineHeight: 1.55 }}>
         <li>Jibu maswali ya mnunuzi kwenye Chat na hakikisha maelezo ya madini, picha, uzito na eneo ni sahihi.</li>
@@ -166,6 +167,6 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
         <li>Weka oda kuwa imekamilika tu baada ya makubaliano na makabidhiano kukamilika.</li>
       </ol>
     </details>}
-    <p style={{ fontSize: 12, color: "#6b5a2a", marginBottom: 0 }}>Malipo yote hufanyika kwa Pi pekee. Kiasi cha Pi kimekokotolewa kwa GCV ya jamii; si kiwango rasmi cha Pi Core Team wala ahadi ya thamani ya fedha taslimu.</p>
+    <p style={{ fontSize: 12, color: "#6b5a2a", marginBottom: 0 }}>Malipo ya Pi yatawashwa tu baada ya mfumo wa kulipa wauzaji kuthibitishwa. Kiasi kinachoonyeshwa ni makadirio ya GCV ya jamii, si kiwango rasmi cha Pi Core Team.</p>
   </section>;
 }
