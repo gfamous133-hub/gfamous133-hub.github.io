@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { axiosClient } from "../lib/axiosClient";
 import { useAuth } from "../hooks/useAuth";
 import OrderPaymentPanel from "../components/OrderPaymentPanel";
+import TwoFactorChallenge from "../components/TwoFactorChallenge";
 
 type Order = {
   _id: string;
@@ -20,7 +21,7 @@ const panel: React.CSSProperties = { border: "1px solid #e4d8b8", borderRadius: 
 const button: React.CSSProperties = { background: "#10213b", color: "#fff", border: 0, borderRadius: 8, padding: "10px 14px", cursor: "pointer", fontWeight: 700 };
 
 export default function OrdersPage() {
-  const { user, isAuthenticated, signIn, isLoading } = useAuth();
+  const { user, isAuthenticated, signIn, isLoading, requiresTwoFactor, verifyTwoFactor } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState<Order | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -115,7 +116,7 @@ export default function OrdersPage() {
     ? selected.buyerUid === user?.uid ? selected.sellerUsername : selected.buyerUsername
     : "";
 
-  return <main style={{ maxWidth: 1120, margin: "0 auto", padding: 14, color: "#17243b", fontFamily: "Arial, sans-serif" }}>
+  return <><TwoFactorChallenge open={requiresTwoFactor} busy={isLoading} onVerify={verifyTwoFactor} /><main style={{ maxWidth: 1120, margin: "0 auto", padding: 14, color: "#17243b", fontFamily: "Arial, sans-serif" }}>
     <p style={{ margin: "4px 0 12px" }}><Link to="/">← GFAMOUS Mineral Market</Link></p>
     <h1 style={{ margin: "8px 0 4px" }}>GFAMOUS Chat</h1>
     <p style={{ color: "#64748b", marginTop: 0 }}>Chat directly with the buyer or seller about a mineral listing.</p>
