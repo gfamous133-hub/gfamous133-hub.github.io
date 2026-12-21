@@ -1304,7 +1304,7 @@ const Shop = () => {
               </div>
             )}
 
-            <label htmlFor="imageFiles">{language === "sw" ? "Picha za madini *" : "Mineral photos *"}</label>
+            <label htmlFor="imageFiles">{language === "sw" ? "Picha za madini (hiari)" : "Mineral photos (optional)"}</label>
             <input
               ref={fileInputRef}
               id="imageFiles"
@@ -1312,7 +1312,6 @@ const Shop = () => {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              required
               aria-invalid={!!fieldErrors.images}
               onChange={handleFileChange}
               style={{ ...inputStyle, borderColor: fieldErrors.images ? "#dc2626" : inputStyle.border }}
