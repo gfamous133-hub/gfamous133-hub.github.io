@@ -173,5 +173,5 @@ export default function OrdersPage() {
         </section>
       </div>}
     <style>{`@media (max-width: 700px) { main > div { grid-template-columns: 1fr !important; } main > div > section:last-child { min-height: 68vh !important; } }`}</style>
-  </main>;
+  </main></>;
 }
