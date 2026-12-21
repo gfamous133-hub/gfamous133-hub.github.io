@@ -324,7 +324,7 @@ export default function mountMineralListingEndpoints(router: Router) {
 
       if (images.length > 5) {
         return res.status(400).json({
-          error: "Maximum 5 image URLs allowed",
+          error: "Maximum 5 uploaded photos allowed",
         });
       }
 
@@ -343,7 +343,7 @@ export default function mountMineralListingEndpoints(router: Router) {
 
       if (!validImages) {
         return res.status(400).json({
-          error: "Images must use valid HTTPS URLs",
+          error: "Images must be uploaded to the GFAMOUS Cloudinary folder",
         });
       }
 
