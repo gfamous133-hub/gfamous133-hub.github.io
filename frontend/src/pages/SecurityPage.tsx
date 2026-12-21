@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { axiosClient } from "../lib/axiosClient";
+import TwoFactorChallenge from "../components/TwoFactorChallenge";
 
 type SetupResponse = { secret: string; otpauthUrl: string; expiresInSeconds: number };
 const panel: React.CSSProperties = { maxWidth: 680, margin: "28px auto", padding: 22, background: "#fff", border: "1px solid #d8aa35", borderRadius: 14, color: "#17243b" };
@@ -9,7 +10,7 @@ const button: React.CSSProperties = { background: "#10213b", color: "#fff", bord
 const field: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", padding: 12, margin: "8px 0 14px", border: "1px solid #d8aa35", borderRadius: 8, fontSize: 16 };
 
 export default function SecurityPage() {
-  const { user, signIn, isLoading } = useAuth();
+  const { user, signIn, isLoading, requiresTwoFactor, verifyTwoFactor } = useAuth();
   const [setup, setSetup] = useState<SetupResponse | null>(null);
   const [code, setCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
@@ -40,8 +41,8 @@ export default function SecurityPage() {
     finally { setBusy(false); }
   };
 
-  if (!user) return <main style={panel}><h1>Account security</h1><p>Ingia kwa Pi ili kusimamia ulinzi wa akaunti.</p><button style={button} onClick={() => void signIn()} disabled={isLoading}>Sign in with Pi</button><p><Link to="/">Rudi sokoni</Link></p></main>;
-  return <main style={panel}>
+  if (!user) return <><TwoFactorChallenge open={requiresTwoFactor} busy={isLoading} onVerify={verifyTwoFactor} /><main style={panel}><h1>Account security</h1><p>Ingia kwa Pi ili kusimamia ulinzi wa akaunti.</p><button style={button} onClick={() => void signIn()} disabled={isLoading}>Sign in with Pi</button><p><Link to="/">Rudi sokoni</Link></p></main></>;
+  return <><TwoFactorChallenge open={requiresTwoFactor} busy={isLoading} onVerify={verifyTwoFactor} /><main style={panel}>
     <h1 style={{ marginTop: 0 }}>Account security</h1>
     <p>Account: <strong>@{user.username}</strong></p>
     <p>Two-factor authentication (TOTP) adds an Authenticator code after Pi sign-in.</p>
