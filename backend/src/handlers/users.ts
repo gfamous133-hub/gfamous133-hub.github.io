@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "crypto";
 import platformAPIClient from "../services/platformAPIClient";
 import env from "../environments";
 
@@ -20,8 +20,9 @@ function saveSession(req: any): Promise<void> {
 }
 function encryptionKey(): Buffer {
   const raw = process.env.TOTP_ENCRYPTION_KEY || "";
-  if (!/^[a-fA-F0-9]{64}$/.test(raw)) throw new Error("TOTP_ENCRYPTION_KEY must be a 64-character hex key");
-  return Buffer.from(raw, "hex");
+  if (/^[a-fA-F0-9]{64}$/.test(raw)) return Buffer.from(raw, "hex");
+  if (!env.session_secret || env.session_secret === "This is my session secret") throw new Error("A secure SESSION_SECRET is required to protect 2FA secrets");
+  return Buffer.from(hkdfSync("sha256", env.session_secret, "gfamous-mineral-market", "totp-encryption-v1", 32));
 }
 function encryptSecret(secret: string): string {
   const iv = randomBytes(12);
@@ -83,6 +84,10 @@ function issueCodes(): string[] {
 function limited(map: Map<string, { count: number; resetAt: number }>, key: string, max = MAX_ATTEMPTS): number {
   const now = Date.now();
   const current = map.get(key);
+  if (map.size > 10000) {
+    for (const [storedKey, entry] of map) if (entry.resetAt <= now) map.delete(storedKey);
+    while (map.size > 10000) map.delete(map.keys().next().value as string);
+  }
   if (!current || current.resetAt <= now) {
     map.set(key, { count: 1, resetAt: now + WINDOW_MS });
     return 0;
@@ -196,7 +201,7 @@ export default function mountUserEndpoints(router: Router) {
       return res.json({ secret, otpauthUrl, expiresInSeconds: 600 });
     } catch (error) {
       console.error("2FA setup unavailable:", error);
-      return res.status(503).json({ error: "two_factor_unavailable", message: "Set TOTP_ENCRYPTION_KEY on the backend first" });
+      return res.status(503).json({ error: "two_factor_unavailable", message: "Check that the backend has a secure SESSION_SECRET or configure TOTP_ENCRYPTION_KEY" });
     }
   });
 
