@@ -4,7 +4,7 @@ Express + TypeScript API for Pi account verification, mineral listings, moderati
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 22 LTS
 - Yarn Classic 1.22.22 (or npm for the build command)
 - MongoDB database
 - Pi Developer Portal Server API key
