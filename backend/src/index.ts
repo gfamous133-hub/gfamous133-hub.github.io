@@ -42,9 +42,28 @@ app.use(
 
 app.use(express.json());
 
+const allowedOrigins = new Set(
+  [
+    env.frontend_url,
+    "https://gfamous133-hub.github.io",
+    "https://gfamous133-hub-github-io.pages.dev",
+    "http://localhost:3314",
+  ]
+    .flatMap((value) => value.split(","))
+    .map((value) => value.trim().replace(/\/$/, ""))
+    .filter(Boolean)
+);
+
 app.use(
   cors({
-    origin: env.frontend_url,
+    origin: (origin, callback) => {
+      // Requests from server-side tools and health checks may not send Origin.
+      if (!origin || allowedOrigins.has(origin.replace(/\/$/, ""))) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Origin is not allowed by CORS"));
+    },
     credentials: true,
   })
 );
