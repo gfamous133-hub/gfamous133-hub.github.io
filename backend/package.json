@@ -2,7 +2,7 @@
   "name": "gfamous-mineral-market-backend",
   "version": "1.0.0",
   "license": "MIT",
-  "description": "GFAMOUS Mineral Market API for mineral listings, moderation, seller contact, and Pi authentication.",
+  "description": "GFAMOUS Mineral Market API for mineral listings, moderation, in-app chat, and Pi authentication.",
   "author": {
     "name": "GFAMOUS"
   },
