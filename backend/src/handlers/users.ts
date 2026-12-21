@@ -198,8 +198,8 @@ export default function mountUserEndpoints(router: Router) {
       const secret = base32Encode(randomBytes(20));
       const encrypted = encryptSecret(secret);
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-      await req.app.locals.userCollection.updateOne({ uid: req.session.currentUser.uid }, { $set: { twoFactorPendingSecret: encrypted, twoFactorSetupExpiresAt: expiresAt } });
-      await writeSecurityEvent(req, "two_factor_setup_started", req.session.currentUser.uid);
+      await req.app.locals.userCollection.updateOne({ uid: req.session.currentUser!.uid }, { $set: { twoFactorPendingSecret: encrypted, twoFactorSetupExpiresAt: expiresAt } });
+      await writeSecurityEvent(req, "two_factor_setup_started", req.session.currentUser!.uid);
       const label = encodeURIComponent(`GFAMOUS Mineral Market:${req.session.currentUser!.username}`);
       const issuer = encodeURIComponent("GFAMOUS Mineral Market");
       const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
@@ -212,11 +212,11 @@ export default function mountUserEndpoints(router: Router) {
 
   router.post("/2fa/enable", async (req, res) => {
     if (!requireSignedIn(req, res)) return;
-    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser.uid + ":enable", 5);
+    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser!.uid + ":enable", 5);
     if (retry) { res.setHeader("Retry-After", String(retry)); return res.status(429).json({ error: "too_many_attempts" }); }
     try {
       const users = req.app.locals.userCollection;
-      const account = await users.findOne({ uid: req.session.currentUser.uid });
+      const account = await users.findOne({ uid: req.session.currentUser!.uid });
       if (!account?.twoFactorPendingSecret || !account.twoFactorSetupExpiresAt || new Date(account.twoFactorSetupExpiresAt).getTime() < Date.now()) return res.status(400).json({ error: "setup_expired" });
       const secret = decryptSecret(account.twoFactorPendingSecret);
       if (!verifyTotp(secret, String(req.body?.code || ""))) return res.status(401).json({ error: "invalid_authenticator_code" });
@@ -232,11 +232,11 @@ export default function mountUserEndpoints(router: Router) {
 
   router.post("/2fa/disable", async (req, res) => {
     if (!requireSignedIn(req, res)) return;
-    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser.uid + ":disable", 5);
+    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser!.uid + ":disable", 5);
     if (retry) { res.setHeader("Retry-After", String(retry)); return res.status(429).json({ error: "too_many_attempts" }); }
     try {
       const users = req.app.locals.userCollection;
-      const account = await users.findOne({ uid: req.session.currentUser.uid, twoFactorEnabled: true });
+      const account = await users.findOne({ uid: req.session.currentUser!.uid, twoFactorEnabled: true });
       if (!account?.twoFactorSecret || !verifyTotp(decryptSecret(account.twoFactorSecret), String(req.body?.code || ""))) return res.status(401).json({ error: "invalid_authenticator_code" });
       await users.updateOne({ _id: account._id }, { $set: { twoFactorEnabled: false }, $unset: { twoFactorSecret: "", twoFactorRecoveryHashes: "", twoFactorEnabledAt: "" } });
       await writeSecurityEvent(req, "two_factor_disabled", account.uid);
