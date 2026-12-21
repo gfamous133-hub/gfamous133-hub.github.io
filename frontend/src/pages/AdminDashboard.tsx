@@ -12,7 +12,6 @@ interface MineralListing {
   weightUnit: string;
   price: number;
   currency: string;
-  contact: string;
   imageUrls?: string[];
   sellerUsername?: string;
   sellerUid?: string;
@@ -338,7 +337,6 @@ export default function AdminDashboard() {
         <strong>{t("price")}:</strong>{" "}
         {Number(listing.price).toLocaleString()} {listing.currency}
       </p>
-      <p><strong>{t("contact")}:</strong> {listing.contact}</p>
       <p>
         <strong>{t("seller")}:</strong>{" "}
         @{listing.sellerUsername || t("noSellerName")}
