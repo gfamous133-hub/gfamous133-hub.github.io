@@ -9,7 +9,7 @@ type PaymentOrder = {
   listingSnapshot?: { mineralType?: string; location?: string; price?: number; currency?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
 };
 type Details = { paymentStatus: string; transactionId?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
-type PaymentReceipt = { receiptNumber: string; orderId: string; transactionId: string; buyerUsername?: string; sellerUsername?: string; mineralType?: string; location?: string; weight?: number | null; weightUnit?: string; amountPi: number; status: string; issuedAt: string | Date };
+type PaymentReceipt = { receiptNumber: string; orderId: string; transactionId: string; buyerUid?: string; sellerUid?: string; buyerUsername?: string; sellerUsername?: string; mineralType?: string; location?: string; weight?: number | null; weightUnit?: string; amountPi: number; status: string; issuedAt: string | Date };
 
 const panel: React.CSSProperties = { marginTop: 14, padding: 14, border: "1px solid #d8aa35", borderRadius: 9, background: "#fff9e8" };
 function formatMoney(amount: number, currency: string) {
@@ -76,7 +76,7 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
     if (!receipt) return;
     const popup = window.open("", "_blank", "width=720,height=800");
     if (!popup) { setError("Ruhusu pop-up ili kufungua risiti."); return; }
-    const safe = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] || char));
+    const safe = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => { const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }; return entities[char] || char; });
     const issued = new Date(receipt.issuedAt).toLocaleString();
     popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${safe(receipt.receiptNumber)}</title><style>body{font-family:Arial,sans-serif;max-width:680px;margin:32px auto;padding:24px;color:#222}h1{color:#9a6c08}table{width:100%;border-collapse:collapse}td{padding:10px;border-bottom:1px solid #ddd}td:first-child{font-weight:bold;width:42%}.verified{color:#16723b;font-weight:bold}@media print{button{display:none}}</style></head><body><h1>GFAMOUS MINERAL MARKET</h1><h2>Payment receipt / Risiti ya malipo</h2><p class="verified">PAID · VERIFIED BY PI NETWORK</p><table><tr><td>Receipt number</td><td>${safe(receipt.receiptNumber)}</td></tr><tr><td>Order ID</td><td>${safe(receipt.orderId)}</td></tr><tr><td>Pi transaction ID</td><td>${safe(receipt.transactionId)}</td></tr><tr><td>Buyer</td><td>${safe(receipt.buyerUsername || receipt.buyerUid)}</td></tr><tr><td>Seller</td><td>${safe(receipt.sellerUsername || receipt.sellerUid)}</td></tr><tr><td>Mineral</td><td>${safe(receipt.mineralType)}</td></tr><tr><td>Location</td><td>${safe(receipt.location)}</td></tr><tr><td>Weight</td><td>${safe(receipt.weight ?? "Not recorded")} ${safe(receipt.weightUnit)}</td></tr><tr><td>Amount paid</td><td>${safe(receipt.amountPi)} π</td></tr><tr><td>Date issued</td><td>${safe(issued)}</td></tr></table><p>This receipt confirms Pi payment verification. It is not proof of mineral inspection, ownership transfer, or physical handover.</p><button onclick="window.print()">Print / Save as PDF</button></body></html>`);
     popup.document.close();
