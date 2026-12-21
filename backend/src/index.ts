@@ -164,6 +164,10 @@ const start = async () => {
     const db = client.db();
 
     app.locals.orderCollection = db.collection("orders");
+    app.locals.paymentReceiptCollection = db.collection("payment_receipts");
+    await app.locals.paymentReceiptCollection.createIndex({ orderId: 1 }, { unique: true });
+    await app.locals.paymentReceiptCollection.createIndex({ receiptNumber: 1 }, { unique: true });
+    await app.locals.paymentReceiptCollection.createIndex({ transactionId: 1 }, { unique: true });
     app.locals.orderMessageCollection = db.collection("order_messages");
     app.locals.marketplacePresenceCollection = db.collection("marketplace_presence");
     app.locals.userCollection = db.collection("users");
