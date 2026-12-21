@@ -168,6 +168,7 @@ const start = async () => {
     app.locals.marketplacePresenceCollection = db.collection("marketplace_presence");
     app.locals.userCollection = db.collection("users");
     app.locals.mineralListingCollection = db.collection("mineral_listings");
+    app.locals.securityEventCollection = db.collection("security_events");
     app.locals.reportCollection = db.collection("reports");
     app.locals.inspectionRequestCollection = db.collection("inspection_requests");
 
