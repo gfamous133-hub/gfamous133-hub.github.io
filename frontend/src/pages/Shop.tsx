@@ -1126,6 +1126,14 @@ const Shop = () => {
                       ? (language === "sw" ? "✓ Muuzaji amethibitishwa" : "✓ Verified seller")
                       : (language === "sw" ? "Muuzaji hajathibitishwa" : "Seller not verified")}
                   </p>
+                  <p style={{ color: listing.sellerOnline ? "#16803c" : "#667085", fontWeight: 700, fontSize: 13, margin: "4px 0 8px" }}>
+                    <span aria-hidden="true" style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: listing.sellerOnline ? "#16a34a" : "#98a2b3", marginRight: 7 }} />
+                    {listing.sellerOnline
+                      ? (language === "sw" ? "Yupo mtandaoni" : "Online")
+                      : (listing.sellerLastSeenAt
+                        ? (language === "sw" ? `Hayupo · Mwisho kuonekana: ${new Date(listing.sellerLastSeenAt).toLocaleString()}` : `Offline · Last seen: ${new Date(listing.sellerLastSeenAt).toLocaleString()}`)
+                        : (language === "sw" ? "Hayupo mtandaoni" : "Offline"))}
+                  </p>
                   <p><strong>{t("location")}:</strong> {listing.location}</p>
                   <p><strong>{t("weight")}:</strong> {listing.weight} {listing.weightUnit}</p>
                   <p style={{ marginBottom: 4 }}>
@@ -1473,6 +1481,10 @@ const Shop = () => {
               ) : <div style={{ padding: 30, background: "#f2f4f7", textAlign: "center", borderRadius: 10 }}>{language === "sw" ? "Picha haijapatikana." : "No photo available."}</div>;
             })()}
             <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{selectedListing.description}</p>
+            <p style={{ color: selectedListing.sellerOnline ? "#16803c" : "#667085", fontWeight: 700 }}>
+              <span aria-hidden="true" style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: selectedListing.sellerOnline ? "#16a34a" : "#98a2b3", marginRight: 7 }} />
+              {selectedListing.sellerOnline ? (language === "sw" ? "Muuzaji yupo mtandaoni" : "Seller is online") : (language === "sw" ? "Muuzaji hayupo mtandaoni" : "Seller is offline")}
+            </p>
             <p><strong>{t("location")}:</strong> {selectedListing.location}</p>
             <p><strong>{t("weight")}:</strong> {selectedListing.weight} {selectedListing.weightUnit}</p>
             <p><strong>{t("price")}:</strong> {Number(selectedListing.price).toLocaleString(undefined, { maximumFractionDigits: 7 })} π</p>
