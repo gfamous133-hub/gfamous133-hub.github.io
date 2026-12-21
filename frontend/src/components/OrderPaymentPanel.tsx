@@ -70,8 +70,11 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
             await axiosClient.post("/marketplace-payments/pi/complete", { paymentId, txid });
             setMessage("Malipo yamethibitishwa na Pi Network.");
             await load(); onUpdated();
-          } catch (e: any) { setError(e?.response?.data?.error || "Pi haijathibitisha malipo haya."); }
-          finally { setBusy(false); }
+          } catch (e: any) {
+            setError(e?.response?.data?.error || "Pi haijathibitisha malipo haya.");
+            // Reject the callback promise so Pi SDK can retry server completion.
+            throw e;
+          }
         },
         onCancel: () => { setMessage("Malipo yameghairiwa. Hakuna Pi iliyorekodiwa."); setBusy(false); },
         onError: (paymentError) => { setError(paymentError?.message || "Pi payment failed"); setBusy(false); },
