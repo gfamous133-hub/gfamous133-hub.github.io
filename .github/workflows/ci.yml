@@ -58,7 +58,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install dependencies
-        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Enable Yarn Classic
+        run: corepack prepare yarn@1.22.22 --activate
+      - name: Install locked dependencies
+        run: yarn install --frozen-lockfile --non-interactive
       - name: Build backend
-        run: npm run build
+        run: yarn build
