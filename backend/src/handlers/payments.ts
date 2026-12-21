@@ -69,6 +69,14 @@ export default function mountPaymentsEndpoints(router: Router) {
       if (serverPayment?.status?.developer_completed !== true) {
         await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/complete`, { txid });
       }
+      const completionCheck = await platformAPIClient.get(`/v2/payments/${encodeURIComponent(paymentId)}`);
+      const completedPayment = completionCheck.data;
+      if (completedPayment?.status?.developer_completed !== true ||
+          completedPayment?.status?.transaction_verified !== true ||
+          completedPayment?.transaction?.verified !== true ||
+          completedPayment?.transaction?.txid !== txid) {
+        return res.status(409).json({ error: "Pi completion has not been confirmed by the platform" });
+      }
 
       const now = new Date();
       const update = await orders.updateOne(
