@@ -170,6 +170,8 @@ const Shop = () => {
     closeSignIn,
     requireAuth,
     isLoading: isAuthLoading,
+    requiresTwoFactor,
+    verifyTwoFactor,
   } = useAuth();
 
   const [listings, setListings] = useState<MineralListing[]>([]);
@@ -186,6 +188,7 @@ const Shop = () => {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isLoadingListings, setIsLoadingListings] = useState(true);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [creatingOrderId, setCreatingOrderId] = useState("");
   const [inspectionTargetId, setInspectionTargetId] = useState("");
@@ -1532,6 +1535,17 @@ const Shop = () => {
           onModalClose={closeSignIn}
           disabled={isAuthLoading}
         />
+      )}
+
+      {requiresTwoFactor && (
+        <div role="dialog" aria-modal="true" aria-labelledby="two-factor-title" style={{ position: "fixed", inset: 0, zIndex: 1200, background: "rgba(8,15,28,.82)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
+          <form onSubmit={(event) => { event.preventDefault(); void verifyTwoFactor(twoFactorCode).then((ok) => { if (ok) setTwoFactorCode(""); }); }} style={{ width: "100%", maxWidth: 420, background: "#fff", borderRadius: 14, padding: 22, color: "#17243b" }}>
+            <h2 id="two-factor-title">Authenticator verification</h2>
+            <p>Ingiza msimbo wa tarakimu 6 kutoka Authenticator app. Unaweza pia kutumia recovery code ya matumizi moja.</p>
+            <input autoFocus inputMode="numeric" autoComplete="one-time-code" value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value.trim().toUpperCase().slice(0, 10))} aria-label="Authenticator or recovery code" style={{ width: "100%", boxSizing: "border-box", padding: 13, border: "1px solid #d8aa35", borderRadius: 8, fontSize: 18, letterSpacing: 2, marginBottom: 14 }} />
+            <button type="submit" disabled={isAuthLoading || twoFactorCode.length < 6} style={{ width: "100%", background: "#10213b", color: "#fff", border: 0, borderRadius: 8, padding: 13, fontWeight: 700 }}>Verify and continue</button>
+          </form>
+        </div>
       )}
     </>
   );
