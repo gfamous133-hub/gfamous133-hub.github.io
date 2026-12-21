@@ -210,10 +210,35 @@ export default function mountMarketplaceOrderEndpoints(router: Router) {
       const moderator = isModerator(user);
       const isBuyer = order.buyerUid === user.uid;
       const isSeller = order.sellerUid === user.uid;
-      if (status === "completed" && (order.paymentStatus !== "paid" || order.paymentProvider !== "pi" || String(order.listingSnapshot?.currency).toUpperCase() !== "PI")) return res.status(409).json({ error: "A completed Pi Network payment is required before this order can be completed" });
-      const allowed = moderator || (status === "cancelled" && isBuyer && order.status === "requested") || (status === "accepted" && isSeller && order.status === "requested") || (status === "rejected" && isSeller && order.status === "requested") || (status === "completed" && (isBuyer || isSeller) && order.status === "accepted");
+      if (status === "completed") {
+        if (order.paymentStatus !== "paid" || order.paymentProvider !== "pi" || String(order.listingSnapshot?.currency).toUpperCase() !== "PI") {
+          return res.status(409).json({ error: "A completed Pi Network payment is required before this order can be completed" });
+        }
+        if ((!isBuyer && !isSeller) || order.status !== "accepted") {
+          return res.status(403).json({ error: "Only the buyer and seller can confirm handover" });
+        }
+        const now = new Date();
+        const confirmation = isBuyer ? { buyerConfirmedAt: now } : { sellerConfirmedAt: now };
+        await orders.updateOne({ _id: order._id, status: "accepted" }, { $set: { ...confirmation, updatedAt: now } });
+        const refreshed = await orders.findOne({ _id: order._id });
+        const bothConfirmed = Boolean(refreshed?.buyerConfirmedAt && refreshed?.sellerConfirmedAt);
+        if (bothConfirmed) {
+          await orders.updateOne({ _id: order._id, status: "accepted" }, { $set: { status: "completed", completedAt: now, updatedAt: now } });
+        }
+        const finalOrder = await orders.findOne({ _id: order._id });
+        return res.status(200).json({
+          message: finalOrder?.status === "completed"
+            ? "Buyer and seller both confirmed handover"
+            : "Your confirmation was saved; the other party must also confirm handover",
+          status: finalOrder?.status || "accepted",
+          buyerConfirmed: Boolean(finalOrder?.buyerConfirmedAt),
+          sellerConfirmed: Boolean(finalOrder?.sellerConfirmedAt),
+        });
+      }
+      const allowed = moderator || (status === "cancelled" && isBuyer && order.status === "requested") || (status === "accepted" && isSeller && order.status === "requested") || (status === "rejected" && isSeller && order.status === "requested");
       if (!allowed) return res.status(403).json({ error: "You are not allowed to change this order status" });
-      await orders.updateOne({ _id: order._id, status: order.status }, { $set: { status, updatedAt: new Date() } });
+      const update = await orders.updateOne({ _id: order._id, status: order.status }, { $set: { status, updatedAt: new Date() } });
+      if (!update.matchedCount) return res.status(409).json({ error: "Order status changed; refresh and try again" });
       return res.status(200).json({ message: "Order status updated", status });
     } catch (error) {
       console.error("Update marketplace order failed:", error);
