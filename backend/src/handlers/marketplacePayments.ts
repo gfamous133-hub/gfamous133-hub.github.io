@@ -174,7 +174,7 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
       const payment = response.data;
       if (payment?.user_uid !== current.uid || Number(payment?.amount) !== Number(order.listingSnapshot?.price)) return res.status(400).json({ error: "Pi payment details do not match this order" });
       if (payment?.status?.developer_approved !== true || payment?.status?.transaction_verified !== true || payment?.transaction?.verified !== true || payment?.transaction?.txid !== txid) return res.status(409).json({ error: "Pi has not verified this transaction" });
-      if (order.paymentStatus === "paid" && order.transactionId === txid) return res.json({ paid: true, transactionId: txid, alreadyCompleted: true });
+      if (order.paymentStatus === "paid" && order.transactionId === txid) { const receipt = await issueReceipt(req, order, paymentId, txid); return res.json({ paid: true, transactionId: txid, receipt, alreadyCompleted: true }); }
       await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/complete`, { txid });
       await orders.updateOne({ _id: order._id, piPaymentId: paymentId }, { $set: { paymentStatus: "paid", transactionId: txid, paidAt: new Date(), updatedAt: new Date() } });
       const receipt = await issueReceipt(req, order, paymentId, txid);
