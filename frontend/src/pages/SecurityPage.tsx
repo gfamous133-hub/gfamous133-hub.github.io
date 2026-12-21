@@ -47,7 +47,7 @@ export default function SecurityPage() {
     <p>Account: <strong>@{user.username}</strong></p>
     <p>Two-factor authentication (TOTP) adds an Authenticator code after Pi sign-in.</p>
     {enabled === null ? <p>Loading security status…</p> : null}
-    {enabled === false && !setup ? <button style={button} onClick={() => void startSetup()} disabled={busy}>Set up Authenticator 2FA</button>}
+    {enabled === false && !setup && <button style={button} onClick={() => void startSetup()} disabled={busy}>Set up Authenticator 2FA</button>}
     {setup && <section>
       <h2>1. Add this key to an Authenticator app</h2>
       <p>Use Google Authenticator, Microsoft Authenticator, or another TOTP app. Enter the key manually:</p>
