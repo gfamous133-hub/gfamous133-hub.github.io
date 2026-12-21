@@ -18,7 +18,8 @@ function formatMoney(amount: number, currency: string) {
 }
 
 export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { order: PaymentOrder; currentUid: string; onUpdated: () => void }) {
-  const [details, setDetails] = useState<Details | null>(null);\n  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
+  const [details, setDetails] = useState<Details | null>(null);
+  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -29,7 +30,11 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
   const load = async () => {
     try {
       const response = await axiosClient.get(`/marketplace-payments/details/${order._id}`);
-      setDetails(response.data);\n      if (response.data?.paymentStatus === "paid") {\n        try { const receiptResponse = await axiosClient.get(`/marketplace-payments/receipt/${order._id}`); setReceipt(receiptResponse.data); }\n        catch { setReceipt(null); }\n      } else { setReceipt(null); }
+      setDetails(response.data);
+      if (response.data?.paymentStatus === "paid") {
+        try { const receiptResponse = await axiosClient.get(`/marketplace-payments/receipt/${order._id}`); setReceipt(receiptResponse.data); }
+        catch { setReceipt(null); }
+      } else { setReceipt(null); }
     } catch (e: any) { setError(e?.response?.data?.error || "Could not load payment details"); }
   };
   useEffect(() => {
