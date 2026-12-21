@@ -313,7 +313,7 @@ export default function mountMineralListingEndpoints(router: Router) {
         weight === undefined ||
         !weightUnit ||
         askingPrice === undefined ||
-        !askingCurrency ||
+        !askingCurrency
       ) {
         return res.status(400).json({
           error: "Please complete all required fields",
