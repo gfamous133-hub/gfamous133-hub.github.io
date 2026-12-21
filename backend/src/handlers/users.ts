@@ -2,6 +2,7 @@ import { Router } from "express";
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "crypto";
 import platformAPIClient from "../services/platformAPIClient";
 import env from "../environments";
+import { writeSecurityEvent } from "../services/auditLog";
 
 const signInAttempts = new Map<string, { count: number; resetAt: number }>();
 const challengeAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -124,6 +125,7 @@ export default function mountUserEndpoints(router: Router) {
       const response = await platformAPIClient.get("/v2/me", { headers: { Authorization: `Bearer ${auth.accessToken}` } });
       verified = response.data;
     } catch {
+      await writeSecurityEvent(req, "pi_signin_failed", String(auth.user.uid), { reason: "token_verification_failed" });
       return res.status(401).json({ error: "invalid_token", message: "Pi sign-in could not be verified" });
     }
     if (!verified?.uid || verified.uid !== auth.user.uid || !verified?.username) return res.status(401).json({ error: "identity_mismatch" });
@@ -176,7 +178,7 @@ export default function mountUserEndpoints(router: Router) {
           valid = true;
         }
       }
-      if (!valid) return res.status(401).json({ error: "invalid_two_factor_code" });
+      if (!valid) { await writeSecurityEvent(req, "two_factor_challenge_failed", pending.uid); return res.status(401).json({ error: "invalid_two_factor_code" }); }
       await regenerateSession(req);
       req.session.currentUser = publicUser(account);
       await saveSession(req);
@@ -194,7 +196,7 @@ export default function mountUserEndpoints(router: Router) {
       const secret = base32Encode(randomBytes(20));
       const encrypted = encryptSecret(secret);
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-      await req.app.locals.userCollection.updateOne({ uid: req.session.currentUser.uid }, { $set: { twoFactorPendingSecret: encrypted, twoFactorSetupExpiresAt: expiresAt } });
+      await req.app.locals.userCollection.updateOne({ uid: req.session.currentUser.uid }, { $set: { twoFactorPendingSecret: encrypted, twoFactorSetupExpiresAt: expiresAt } });\n      await writeSecurityEvent(req, "two_factor_setup_started", req.session.currentUser.uid);
       const label = encodeURIComponent(`GFAMOUS Mineral Market:${req.session.currentUser.username}`);
       const issuer = encodeURIComponent("GFAMOUS Mineral Market");
       const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
@@ -214,7 +216,7 @@ export default function mountUserEndpoints(router: Router) {
       const secret = decryptSecret(account.twoFactorPendingSecret);
       if (!verifyTotp(secret, String(req.body?.code || ""))) return res.status(401).json({ error: "invalid_authenticator_code" });
       const recoveryCodes = issueCodes();
-      await users.updateOne({ _id: account._id }, { $set: { twoFactorEnabled: true, twoFactorSecret: account.twoFactorPendingSecret, twoFactorRecoveryHashes: recoveryCodes.map(codeHash), twoFactorEnabledAt: new Date() }, $unset: { twoFactorPendingSecret: "", twoFactorSetupExpiresAt: "" } });
+      await users.updateOne({ _id: account._id }, { $set: { twoFactorEnabled: true, twoFactorSecret: account.twoFactorPendingSecret, twoFactorRecoveryHashes: recoveryCodes.map(codeHash), twoFactorEnabledAt: new Date() }, $unset: { twoFactorPendingSecret: "", twoFactorSetupExpiresAt: "" } });\n      await writeSecurityEvent(req, "two_factor_enabled", account.uid);
       return res.json({ enabled: true, recoveryCodes, warning: "Save these recovery codes offline. They are shown only once." });
     } catch (error) {
       console.error("2FA enable failed:", error);
@@ -228,7 +230,7 @@ export default function mountUserEndpoints(router: Router) {
       const users = req.app.locals.userCollection;
       const account = await users.findOne({ uid: req.session.currentUser.uid, twoFactorEnabled: true });
       if (!account?.twoFactorSecret || !verifyTotp(decryptSecret(account.twoFactorSecret), String(req.body?.code || ""))) return res.status(401).json({ error: "invalid_authenticator_code" });
-      await users.updateOne({ _id: account._id }, { $set: { twoFactorEnabled: false }, $unset: { twoFactorSecret: "", twoFactorRecoveryHashes: "", twoFactorEnabledAt: "" } });
+      await users.updateOne({ _id: account._id }, { $set: { twoFactorEnabled: false }, $unset: { twoFactorSecret: "", twoFactorRecoveryHashes: "", twoFactorEnabledAt: "" } });\n      await writeSecurityEvent(req, "two_factor_disabled", account.uid);
       return res.json({ disabled: true });
     } catch (error) {
       console.error("2FA disable failed:", error);
