@@ -56,7 +56,10 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: frontend/dist
+          name: gfamous-mineral-pages-v1
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: gfamous-mineral-pages-v1
