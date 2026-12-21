@@ -91,7 +91,7 @@ export const useAuth = () => {
         await piWindow.__PI_SDK_READY;
       }
 
-      const scopes = ["username", "payments", "in_app_notifications"];
+      const scopes = ["username", "payments"];
 
       const authResult = await pi.authenticate(
         scopes,
