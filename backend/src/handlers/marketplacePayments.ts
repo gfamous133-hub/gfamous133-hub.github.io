@@ -2,6 +2,7 @@ import { Router } from "express";
 import axios from "axios";
 import { ObjectId } from "mongodb";
 import platformAPIClient from "../services/platformAPIClient";
+import { writeSecurityEvent } from "../services/auditLog";
 
 let cachedRates: { rates: Record<string, number>; gcvUsdPerPi: number; updatedAt: string } | null = null;
 let cachedAt = 0;
@@ -95,6 +96,7 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
       if (order.piPaymentId && order.piPaymentId !== paymentId) return res.status(409).json({ error: "Another Pi payment is already linked to this order" });
       await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/approve`);
       await orders.updateOne({ _id: order._id }, { $set: { piPaymentId: paymentId, paymentProvider: "pi", paymentStatus: "processing", updatedAt: new Date() } });
+      await writeSecurityEvent(req, "pi_payment_approved", current.uid, { orderId: orderId, paymentId: paymentId });
       return res.json({ approved: true });
     } catch (error: any) {
       console.error("Marketplace Pi approval failed:", error?.response?.data || error);
@@ -119,6 +121,7 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
       if (order.paymentStatus === "paid" && order.transactionId === txid) return res.json({ paid: true, transactionId: txid, alreadyCompleted: true });
       await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/complete`, { txid });
       await orders.updateOne({ _id: order._id, piPaymentId: paymentId }, { $set: { paymentStatus: "paid", transactionId: txid, paidAt: new Date(), updatedAt: new Date() } });
+      await writeSecurityEvent(req, "pi_payment_completed", current.uid, { orderId: String(order._id), paymentId: paymentId, transactionId: txid });
       return res.json({ paid: true, transactionId: txid });
     } catch (error: any) {
       console.error("Marketplace Pi completion failed:", error?.response?.data || error);
