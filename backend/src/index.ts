@@ -29,6 +29,15 @@ const app: express.Application = express();
 
 app.set("trust proxy", 1);
 
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  next();
+});
+
 app.use(logger("dev"));
 
 app.use(
@@ -40,7 +49,7 @@ app.use(
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 
 const allowedOrigins = new Set(
   [
@@ -68,6 +77,16 @@ app.use(
   })
 );
 
+app.use((req, res, next) => {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+    const origin = req.get("origin");
+    if (origin && !allowedOrigins.has(origin.replace(/\/$/, ""))) {
+      return res.status(403).json({ error: "origin_not_allowed" });
+    }
+  }
+  next();
+});
+
 app.use(cookieParser());
 
 const mongoClientOptions = {
@@ -84,11 +103,12 @@ app.use(
       mongoOptions: mongoClientOptions,
       collectionName: "user_sessions",
     }),
+    rolling: true,
     cookie: {
       httpOnly: true,
       secure: true,
       sameSite: "none",
-      maxAge: 24 * 60 * 60 * 1000,
+      maxAge: 12 * 60 * 60 * 1000,
     },
   }) as unknown as express.RequestHandler
 );
