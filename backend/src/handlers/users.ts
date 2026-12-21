@@ -41,8 +41,8 @@ function decryptSecret(payload: string): string {
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 function base32Encode(input: Buffer): string {
   let bits = 0, value = 0, output = "";
-  for (const byte of input) {
-    value = (value << 8) | byte; bits += 8;
+  for (let i = 0; i < input.length; i++) {
+    value = (value << 8) | input[i]; bits += 8;
     while (bits >= 5) { output += BASE32[(value >>> (bits - 5)) & 31]; bits -= 5; }
   }
   if (bits > 0) output += BASE32[(value << (5 - bits)) & 31];
@@ -86,7 +86,7 @@ function limited(map: Map<string, { count: number; resetAt: number }>, key: stri
   const now = Date.now();
   const current = map.get(key);
   if (map.size > 10000) {
-    for (const [storedKey, entry] of map) if (entry.resetAt <= now) map.delete(storedKey);
+    map.forEach((entry, storedKey) => { if (entry.resetAt <= now) map.delete(storedKey); });
     while (map.size > 10000) map.delete(map.keys().next().value as string);
   }
   if (!current || current.resetAt <= now) {
@@ -192,7 +192,7 @@ export default function mountUserEndpoints(router: Router) {
 
   router.post("/2fa/setup", async (req, res) => {
     if (!requireSignedIn(req, res)) return;
-    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser.uid + ":setup", 3);
+    const retry = limited(challengeAttempts, requestIp(req) + ":" + req.session.currentUser!.uid + ":setup", 3);
     if (retry) { res.setHeader("Retry-After", String(retry)); return res.status(429).json({ error: "too_many_attempts" }); }
     try {
       const secret = base32Encode(randomBytes(20));
@@ -200,7 +200,7 @@ export default function mountUserEndpoints(router: Router) {
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
       await req.app.locals.userCollection.updateOne({ uid: req.session.currentUser.uid }, { $set: { twoFactorPendingSecret: encrypted, twoFactorSetupExpiresAt: expiresAt } });
       await writeSecurityEvent(req, "two_factor_setup_started", req.session.currentUser.uid);
-      const label = encodeURIComponent(`GFAMOUS Mineral Market:${req.session.currentUser.username}`);
+      const label = encodeURIComponent(`GFAMOUS Mineral Market:${req.session.currentUser!.username}`);
       const issuer = encodeURIComponent("GFAMOUS Mineral Market");
       const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
       return res.json({ secret, otpauthUrl, expiresInSeconds: 600 });
