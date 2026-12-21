@@ -184,6 +184,14 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
       if (payment?.status?.developer_approved !== true || payment?.status?.transaction_verified !== true || payment?.transaction?.verified !== true || payment?.transaction?.txid !== txid) return res.status(409).json({ error: "Pi has not verified this transaction" });
       if (order.paymentStatus === "paid" && order.transactionId === txid) { const receipt = await issueReceipt(req, order, paymentId, txid); return res.json({ paid: true, transactionId: txid, receipt, alreadyCompleted: true }); }
       await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/complete`, { txid });
+      const completionCheck = await platformAPIClient.get(`/v2/payments/${encodeURIComponent(paymentId)}`);
+      const completedPayment = completionCheck.data;
+      if (completedPayment?.status?.developer_completed !== true ||
+          completedPayment?.status?.transaction_verified !== true ||
+          completedPayment?.transaction?.verified !== true ||
+          completedPayment?.transaction?.txid !== txid) {
+        return res.status(409).json({ error: "Pi completion has not been confirmed by the platform" });
+      }
       await orders.updateOne({ _id: order._id, piPaymentId: paymentId }, { $set: { paymentStatus: "paid", transactionId: txid, paidAt: new Date(), updatedAt: new Date() } });
       const receipt = await issueReceipt(req, order, paymentId, txid);
       await writeSecurityEvent(req, "pi_payment_completed", current.uid, { orderId: String(order._id), paymentId: paymentId, transactionId: txid });
