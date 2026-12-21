@@ -28,7 +28,27 @@ export default function mountPaymentsEndpoints(router: Router) {
           serverPayment?.status?.transaction_verified !== true) {
         return res.status(400).json({ error: "payment_mismatch_or_unverified" });
       }
-      if (order.paymentStatus === "paid" && order.transactionId === txid) return res.status(200).json({ message: "Payment already completed" });
+      if (order.paymentStatus === "paid" && order.transactionId === txid) {
+        const receipts = req.app.locals.paymentReceiptCollection;
+        let receipt = await receipts.findOne({ orderId: String(order._id) });
+        if (!receipt) {
+          const record = {
+            receiptNumber: `GFM-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(4).toString("hex").toUpperCase()}`,
+            orderId: String(order._id), paymentId, transactionId: txid,
+            buyerUid: order.buyerUid, sellerUid: order.sellerUid,
+            buyerUsername: order.buyerUsername || "", sellerUsername: order.sellerUsername || "",
+            mineralType: order.listingSnapshot?.mineralType || "Mineral",
+            location: order.listingSnapshot?.location || "",
+            weight: order.listingSnapshot?.weight ?? null,
+            weightUnit: order.listingSnapshot?.weightUnit || "",
+            amountPi: Number(order.listingSnapshot?.price), currency: "PI",
+            status: "PAID_VERIFIED", issuedAt: new Date()
+          };
+          await receipts.updateOne({ orderId: String(order._id) }, { $setOnInsert: record }, { upsert: true });
+          receipt = await receipts.findOne({ orderId: String(order._id) });
+        }
+        return res.status(200).json({ message: "Payment already completed", receipt });
+      }
 
       if (serverPayment?.transaction?.verified !== true) return res.status(400).json({ error: "payment_not_verified" });
       await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/complete`, { txid });
