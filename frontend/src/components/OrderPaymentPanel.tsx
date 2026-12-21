@@ -6,6 +6,8 @@ type PaymentOrder = {
   buyerUid: string;
   sellerUid: string;
   status: string;
+  buyerConfirmedAt?: string | Date;
+  sellerConfirmedAt?: string | Date;
   listingSnapshot?: { mineralType?: string; location?: string; price?: number; currency?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
 };
 type Details = { paymentStatus: string; paymentsEnabled?: boolean; transactionId?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
@@ -90,8 +92,10 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
   const completeOrder = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
-      await axiosClient.patch(`/marketplace-orders/${order._id}/status`, { status: "completed" });
-      setMessage("Oda imekamilika.");
+      const response = await axiosClient.patch(`/marketplace-orders/${order._id}/status`, { status: "completed" });
+      setMessage(response.data?.status === "completed"
+        ? "Mnunuzi na muuzaji wote wamethibitisha makabidhiano. Oda imekamilika."
+        : "Uthibitisho wako umehifadhiwa. Upande mwingine pia uthibitishe makabidhiano ili oda ikamilike.");
       onUpdated();
     } catch (e: any) { setError(e?.response?.data?.error || "Could not complete order"); }
     finally { setBusy(false); }
@@ -131,7 +135,11 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
         <p style={{ margin: "4px 0", fontSize: 13 }}>Amount: <strong>{receipt.amountPi.toLocaleString(undefined, { maximumFractionDigits: 7 })} π</strong> · {new Date(receipt.issuedAt).toLocaleString()}</p>
         <button type="button" onClick={printReceipt} style={{ marginTop: 7, padding: 9, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>View / Print receipt (PDF)</button>
       </div> : <p style={{ fontSize: 13 }}>Risiti inatayarishwa / Receipt is being prepared. Refresh this order shortly.</p>}
-      {order.status === "accepted" && <button type="button" disabled={busy} onClick={() => void completeOrder()} style={{ marginTop: 8, padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>Mark deal completed</button>}
+      {order.status === "accepted" && <div style={{ marginTop: 10, fontSize: 13 }}>
+        <p>Handover confirmations: Buyer {order.buyerConfirmedAt ? "✓" : "pending"} · Seller {order.sellerConfirmedAt ? "✓" : "pending"}</p>
+        {!(isBuyer ? order.buyerConfirmedAt : order.sellerConfirmedAt) && <button type="button" disabled={busy} onClick={() => void completeOrder()} style={{ marginTop: 8, padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>Confirm mineral handover</button>}
+        {(isBuyer ? order.buyerConfirmedAt : order.sellerConfirmedAt) && <p>You have confirmed handover. Waiting for the other party.</p>}
+      </div>}
     </>}
     {isBuyer && details?.paymentStatus !== "paid" && details?.paymentsEnabled === true && <button type="button" style={{ padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }} disabled={busy || String(order.listingSnapshot?.currency).toUpperCase() !== "PI"} onClick={() => void startPiPayment()}>{busy ? "Processing…" : "Pay with Pi π"}</button>}
     {isBuyer && details?.paymentStatus !== "paid" && details?.paymentsEnabled !== true && <p role="status" style={{ padding: 10, borderRadius: 7, background: "#fff0d6", color: "#754500" }}>Malipo ya Pi yamesitishwa kwa muda hadi mfumo wa kulipa wauzaji uwe tayari. Hakuna malipo mapya yanayopaswa kuanzishwa kwa sasa. / Pi checkout is temporarily disabled until seller settlement is configured.</p>}
