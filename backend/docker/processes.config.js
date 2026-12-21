@@ -1,11 +1,10 @@
-// PM2 config file to run the app in production mode.
-// Make sure the name of this file ends with config.js
-
+// One backend process is sufficient for the Render Free instance.
+// Avoid four clustered workers competing for the small memory allocation.
 module.exports = {
   apps: [{
-    name: "demoapp-backend",
+    name: "gfamous-mineral-market-api",
     script: "/usr/src/app/build/index.js",
-    exec_mode: "cluster",
-    instances: 4,
+    exec_mode: "fork",
+    instances: 1,
   }]
-}
+};
