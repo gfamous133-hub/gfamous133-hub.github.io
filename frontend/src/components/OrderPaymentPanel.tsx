@@ -8,7 +8,7 @@ type PaymentOrder = {
   status: string;
   listingSnapshot?: { mineralType?: string; location?: string; price?: number; currency?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
 };
-type Details = { paymentStatus: string; transactionId?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
+type Details = { paymentStatus: string; paymentsEnabled?: boolean; transactionId?: string; askingPrice?: number; askingCurrency?: string; gcvUsdPerPi?: number };
 type PaymentReceipt = { receiptNumber: string; orderId: string; transactionId: string; buyerUid?: string; sellerUid?: string; buyerUsername?: string; sellerUsername?: string; mineralType?: string; location?: string; weight?: number | null; weightUnit?: string; amountPi: number; status: string; issuedAt: string | Date };
 
 const panel: React.CSSProperties = { marginTop: 14, padding: 14, border: "1px solid #d8aa35", borderRadius: 9, background: "#fff9e8" };
@@ -133,7 +133,8 @@ export default function OrderPaymentPanel({ order, currentUid, onUpdated }: { or
       </div> : <p style={{ fontSize: 13 }}>Risiti inatayarishwa / Receipt is being prepared. Refresh this order shortly.</p>}
       {order.status === "accepted" && <button type="button" disabled={busy} onClick={() => void completeOrder()} style={{ marginTop: 8, padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }}>Mark deal completed</button>}
     </>}
-    {isBuyer && details?.paymentStatus !== "paid" && <button type="button" style={{ padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }} disabled={busy || String(order.listingSnapshot?.currency).toUpperCase() !== "PI"} onClick={() => void startPiPayment()}>{busy ? "Processing…" : "Pay with Pi π"}</button>}
+    {isBuyer && details?.paymentStatus !== "paid" && details?.paymentsEnabled === true && <button type="button" style={{ padding: 11, background: "#d8aa35", border: 0, borderRadius: 6, fontWeight: 700 }} disabled={busy || String(order.listingSnapshot?.currency).toUpperCase() !== "PI"} onClick={() => void startPiPayment()}>{busy ? "Processing…" : "Pay with Pi π"}</button>}
+    {isBuyer && details?.paymentStatus !== "paid" && details?.paymentsEnabled !== true && <p role="status" style={{ padding: 10, borderRadius: 7, background: "#fff0d6", color: "#754500" }}>Malipo ya Pi yamesitishwa kwa muda hadi mfumo wa kulipa wauzaji uwe tayari. Hakuna malipo mapya yanayopaswa kuanzishwa kwa sasa. / Pi checkout is temporarily disabled until seller settlement is configured.</p>}
     {isBuyer && details?.paymentStatus !== "paid" && <details style={{ marginTop: 12, padding: 12, background: "#fff", border: "1px solid #ead9a9", borderRadius: 8 }}>
       <summary style={{ cursor: "pointer", fontWeight: 700, color: "#76520b" }}>Jinsi ya kulipia / How to pay</summary>
       <ol style={{ paddingLeft: 21, lineHeight: 1.55 }}>
