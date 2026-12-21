@@ -44,8 +44,6 @@ interface ListingForm {
   weightUnit: string;
   price: string;
   currency: string;
-  phone: string;
-  whatsapp: string;
 }
 
 interface CloudinarySignature {
@@ -74,8 +72,6 @@ const initialForm: ListingForm = {
   weightUnit: "kg",
   price: "",
   currency: "TZS",
-  phone: "",
-  whatsapp: "",
 };
 
 const initialFilters: ListingFilters = {
@@ -606,11 +602,8 @@ const Shop = () => {
     if (!form.mineralType.trim()) errors.mineralType = requiredMessage;
     if (!form.description.trim()) errors.description = requiredMessage;
     if (!form.location.trim()) errors.location = requiredMessage;
-    if (!form.phone.trim()) errors.phone = requiredMessage;
-    if (!form.whatsapp.trim()) errors.whatsapp = requiredMessage;
     if (!form.weight.trim() || !Number.isFinite(weight) || weight <= 0) errors.weight = language === "sw" ? "Weka uzito sahihi unaozidi sifuri." : "Enter a valid weight greater than zero.";
     if (!form.price.trim() || !Number.isFinite(price) || price <= 0) errors.price = language === "sw" ? "Weka bei sahihi inayozidi sifuri." : "Enter a valid price greater than zero.";
-    if (selectedFiles.length === 0) errors.images = language === "sw" ? "Pakia angalau picha moja ya madini. URL au link hairuhusiwi." : "Upload at least one mineral photo. URLs or links are not accepted.";
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
       setError(language === "sw" ? "Rekebisha sehemu zilizoandikwa kwa rangi nyekundu kabla ya kutuma." : "Fix the fields marked in red before submitting.");
@@ -647,8 +640,6 @@ const Shop = () => {
       `Eneo / Location: ${form.location.trim()}`,
       `Uzito / Weight: ${weight} ${form.weightUnit}`,
       `Bei ya muuzaji / Seller asking price: ${price.toLocaleString()} ${form.currency}`,
-      `Simu / Contact: ${form.phone.trim()}`,
-      `WhatsApp: ${form.whatsapp.trim()}`,
       `Picha / Images: ${selectedFiles.length}`,
       "",
       `Bei yako ya muuzaji itabadilishwa kuwa makadirio ya Pi kwa FX na GCV ya USD ${(piRates?.gcvUsdPerPi || 314159).toLocaleString()} kwa Pi 1. Bei ya spot ya dhahabu ni rejea tu na haibadilishi bei yako. Mnunuzi atalipa Pi pekee. GCV ni thamani ya jamii, si kiwango rasmi.`,
@@ -678,8 +669,6 @@ const Shop = () => {
         weightUnit: form.weightUnit,
         askingPrice: price,
         askingCurrency: form.currency,
-        phone: form.phone.trim(),
-        whatsapp: form.whatsapp.trim(),
         imageUrls,
       });
 
@@ -1315,35 +1304,6 @@ const Shop = () => {
               </div>
             )}
 
-            <label htmlFor="phone">{t("sellerContact")} *</label>
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={form.phone}
-              onChange={handleInputChange}
-              placeholder="+255 7XX XXX XXX"
-              style={{ ...inputStyle, borderColor: fieldErrors.phone ? "#dc2626" : inputStyle.border }}
-              required
-            />
-            {fieldErrors.phone && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.phone}</p>}
-
-            <label htmlFor="whatsapp">WhatsApp Number *</label>
-            <input
-              id="whatsapp"
-              name="whatsapp"
-              type="tel"
-              inputMode="tel"
-              value={form.whatsapp}
-              onChange={handleInputChange}
-              placeholder="+255 7XX XXX XXX"
-              style={{ ...inputStyle, borderColor: fieldErrors.whatsapp ? "#dc2626" : inputStyle.border }}
-              required
-            />
-            {fieldErrors.whatsapp && <p role="alert" style={{ color: "#dc2626", fontWeight: 700, marginTop: -10 }}>{fieldErrors.whatsapp}</p>}
-
             <label htmlFor="imageFiles">{language === "sw" ? "Picha za madini *" : "Mineral photos *"}</label>
             <input
               ref={fileInputRef}
@@ -1500,7 +1460,6 @@ const Shop = () => {
               </div>
             )}
             {selectedListing.askingPrice && selectedListing.askingCurrency && <p><strong>{language === "sw" ? "Bei ya muuzaji" : "Seller asking price"}:</strong> {formatEquivalent(Number(selectedListing.askingPrice), selectedListing.askingCurrency)}</p>}
-            <p><strong>{t("sellerContact")}:</strong> {selectedListing.phone || selectedListing.contact || "—"} · <strong>WhatsApp:</strong> {selectedListing.whatsapp || selectedListing.phone || "—"}</p>
             <p style={{ color: "#8a641c", fontSize: 13 }}>{language === "sw" ? "Tangazo limeidhinishwa kuonekana sokoni; hii si uthibitisho wa kitaalamu wa ubora au uhalisia wa madini." : "This listing was approved for marketplace display; this is not professional certification of mineral quality or authenticity."}</p>
             <button type="button" onClick={() => { const item = selectedListing; setSelectedListing(null); void handleCreateOrder(item); }} style={{ ...buttonStyle, width: "100%", background: "#b8860b" }}>{language === "sw" ? "Wasiliana na muuzaji" : "Contact seller"}</button>
             <details style={{ marginTop: 10, border: "1px solid #e5c66c", borderRadius: 8, padding: 10, background: "#fffaf0" }}>
