@@ -73,5 +73,5 @@ export default function SecurityPage() {
     </section>}
     {message && <p role="status" style={{ marginTop: 16, fontWeight: 700 }}>{message}</p>}
     <p style={{ marginTop: 24 }}><Link to="/">Back to marketplace</Link></p>
-  </main>;
+  </main></>;
 }
