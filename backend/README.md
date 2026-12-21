@@ -1,91 +1,50 @@
-# Pi Demo App - Backend
+# GFAMOUS MINERAL MARKET — Backend
 
-An Express API server with MongoDB for storing user data and session details.
+Express + TypeScript API for Pi account verification, mineral listings, moderation, in-app buyer–seller chat, presence, inspection requests, reports and payment-receipt records.
 
-## Getting Started
+## Requirements
 
-> For Docker setup, see the [Docker Setup documentation](../doc/docker-setup.md).
+- Node.js 20+
+- Yarn Classic 1.22.22 (or npm for the build command)
+- MongoDB database
+- Pi Developer Portal Server API key
+- Cloudinary account for seller-uploaded photos
 
-### 1. Install dependencies
+## Environment
 
-Requires Node.js (v18 LTS or v20 LTS recommended) and `yarn`.
+Set these variables in your local environment or hosting provider. Do not commit secrets.
 
-```sh
-yarn install
-```
+| Variable | Purpose |
+|---|---|
+| `MONGODB_URI` | MongoDB connection string (required) |
+| `SESSION_SECRET` | Long, random Express session secret (required) |
+| `PI_API_KEY` | Pi Platform Server API key (required for Pi API calls) |
+| `PLATFORM_API_URL` | Pi Platform API base URL, normally `https://api.minepi.com` |
+| `FRONTEND_URL` | Allowed frontend origin |
+| `ADMIN_PI_USERNAME` | Pi username granted marketplace admin role |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary signing secret |
+| `PI_GCV_USD` | Indicative community GCV used for display-price conversion |
+| `TOTP_ENCRYPTION_KEY` | Optional 32-byte hex key for authenticator secrets; otherwise derived from session secret |
 
-### 2. Set up environment variables
+## Install and run
 
-Create a `.env` file from the template:
-
-```shell
-cp .env.example .env
-```
-
-Configure the following variables:
-
-| Variable         | Description                    | Example                 |
-| ---------------- | ------------------------------ | ----------------------- |
-| `SESSION_SECRET` | Random string (64+ characters) | `your_random_string`    |
-| `PI_API_KEY`     | From Pi Developer Portal       | `your_api_key`          |
-| `FRONTEND_URL`   | Frontend URL for CORS          | `http://localhost:3314` |
-
-You can obtain your `PI_API_KEY` from the Pi Developer Portal. See the [Pi Developer Guide](https://pi-apps.github.io/community-developer-guide/docs/gettingStarted/devPortal/) for details.
-
-### 3. Set up MongoDB
-
-The default MongoDB port is `27017`. Update your `.env` file if you use different credentials.
-
-#### Option A: Using Docker (recommended)
-
-```sh
-docker run --name demoapp-mongo -d \
-  -e MONGO_INITDB_ROOT_USERNAME=demoapp \
-  -e MONGO_INITDB_ROOT_PASSWORD=dev_password \
-  -p 27017:27017 mongo:7.0
-```
-
-Manage the container:
-
-```sh
-docker stop demoapp-mongo   # Stop
-docker start demoapp-mongo  # Start
-docker rm -f demoapp-mongo  # Remove (deletes all data)
-```
-
-#### Option B: Install MongoDB locally
-
-Install MongoDB Community from the [official documentation](https://www.mongodb.com/docs/manual/administration/install-community/).
-
-Then create a user via `mongosh`:
-
-```javascript
-var MONGODB_DATABASE_NAME = "demoapp-development";
-var MONGODB_USERNAME = "demoapp";
-var MONGODB_PASSWORD = "dev_password";
-
-db.getSiblingDB("admin").createUser({
-  user: MONGODB_USERNAME,
-  pwd: MONGODB_PASSWORD,
-  roles: [{ role: "dbOwner", db: MONGODB_DATABASE_NAME }],
-});
-```
-
-### 4. Run the server
-
-```sh
+```bash
+yarn install --frozen-lockfile
+yarn build
 yarn start
 ```
 
-If configured correctly, you should see:
+The server listens on `PORT` (default 8000) and connects to MongoDB before accepting requests.
 
-```
-NODE_ENV: development
-Connected to MongoDB on: mongodb://localhost:27017/demoapp-development
-App platform demo app - Backend listening on port 8000!
-CORS config: configured to respond to a frontend hosted on http://localhost:3314
-```
+## Important payment limitation
 
----
+Marketplace checkout is deliberately disabled until a verified seller-settlement/payout process, refunds and dispute handling are implemented. A standard Pi SDK User-to-App payment pays the app wallet; it does not automatically pay the seller. Existing server-side payment recovery and receipt code must not be interpreted as seller payout or escrow.
 
-You've completed the backend setup. Return to the [development guide](../doc/development.md) to continue.
+## Operational notes
+
+- Keep Pi and Cloudinary secrets only in server-side environment variables.
+- The backend uses secure, HTTP-only session cookies and an explicit CORS allowlist.
+- The Render process configuration uses a single forked worker for the free instance.
+- The `/health` endpoint confirms that the API process started; check Render logs and the database connection when investigating production issues.
