@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { axiosClient } from "../lib/axiosClient";
@@ -14,6 +14,7 @@ export default function SecurityPage() {
   const [code, setCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  useEffect(() => { axiosClient.get("/user/me").then((response) => setEnabled(Boolean(response.data?.security?.twoFactorEnabled))).catch(() => setEnabled(false)); }, []);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -44,7 +45,8 @@ export default function SecurityPage() {
     <h1 style={{ marginTop: 0 }}>Account security</h1>
     <p>Account: <strong>@{user.username}</strong></p>
     <p>Two-factor authentication (TOTP) adds an Authenticator code after Pi sign-in.</p>
-    {enabled === true || setup ? null : <button style={button} onClick={() => void startSetup()} disabled={busy}>Set up Authenticator 2FA</button>}
+    {enabled === null ? <p>Loading security status…</p> : null}
+    {enabled === false && !setup ? <button style={button} onClick={() => void startSetup()} disabled={busy}>Set up Authenticator 2FA</button>}
     {setup && <section>
       <h2>1. Add this key to an Authenticator app</h2>
       <p>Use Google Authenticator, Microsoft Authenticator, or another TOTP app. Enter the key manually:</p>
