@@ -8,6 +8,10 @@ import { writeSecurityEvent } from "../services/auditLog";
 let cachedRates: { rates: Record<string, number>; gcvUsdPerPi: number; updatedAt: string } | null = null;
 let cachedAt = 0;
 
+// Marketplace settlement is deliberately disabled until a verified seller payout
+// workflow and its operational controls are implemented. Do not enable by env flag alone.
+const MARKETPLACE_SETTLEMENT_READY = false;
+
 export default function mountMarketplacePaymentEndpoints(router: Router) {
   const user = (req: any) => req.session?.currentUser || null;
 
@@ -123,7 +127,7 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
     if (order.buyerUid !== current.uid && order.sellerUid !== current.uid) return res.status(403).json({ error: "Order access denied" });
     return res.json({
       currency: "PI",
-      paymentsEnabled: process.env.PI_MARKETPLACE_PAYMENTS_ENABLED === "true",
+      paymentsEnabled: MARKETPLACE_SETTLEMENT_READY,
       price: order.listingSnapshot?.price || 0,
       askingPrice: order.listingSnapshot?.askingPrice || 0,
       askingCurrency: order.listingSnapshot?.askingCurrency || "",
@@ -137,7 +141,7 @@ export default function mountMarketplacePaymentEndpoints(router: Router) {
 
   router.post("/pi/approve", async (req, res) => {
     try {
-      if (process.env.PI_MARKETPLACE_PAYMENTS_ENABLED !== "true") {
+      if (!MARKETPLACE_SETTLEMENT_READY) {
         return res.status(503).json({ error: "Pi marketplace checkout is temporarily disabled until seller settlement is configured." });
       }
       const current = user(req);
