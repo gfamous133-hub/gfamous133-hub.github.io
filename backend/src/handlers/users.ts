@@ -1,10 +1,13 @@
 import { Router } from "express";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import platformAPIClient from "../services/platformAPIClient";
 import env from "../environments";
 
 const signInAttempts = new Map<string, { count: number; resetAt: number }>();
-const SIGNIN_WINDOW_MS = 15 * 60 * 1000;
-const SIGNIN_MAX_ATTEMPTS = 8;
+const challengeAttempts = new Map<string, { count: number; resetAt: number }>();
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_ATTEMPTS = 8;
+const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 function publicUser(user: any) {
   return { _id: user._id, uid: String(user.uid), username: String(user.username), roles: Array.isArray(user.roles) ? user.roles : [] };
@@ -12,69 +15,225 @@ function publicUser(user: any) {
 function regenerateSession(req: any): Promise<void> {
   return new Promise((resolve, reject) => req.session.regenerate((error: Error | null) => error ? reject(error) : resolve()));
 }
+function saveSession(req: any): Promise<void> {
+  return new Promise((resolve, reject) => req.session.save((error: Error | null) => error ? reject(error) : resolve()));
+}
+function encryptionKey(): Buffer {
+  const raw = process.env.TOTP_ENCRYPTION_KEY || "";
+  if (!/^[a-fA-F0-9]{64}$/.test(raw)) throw new Error("TOTP_ENCRYPTION_KEY must be a 64-character hex key");
+  return Buffer.from(raw, "hex");
+}
+function encryptSecret(secret: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
+  return [iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), encrypted.toString("base64url")].join(".");
+}
+function decryptSecret(payload: string): string {
+  const [ivText, tagText, dataText] = payload.split(".");
+  if (!ivText || !tagText || !dataText) throw new Error("Invalid encrypted TOTP secret");
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(ivText, "base64url"));
+  decipher.setAuthTag(Buffer.from(tagText, "base64url"));
+  return Buffer.concat([decipher.update(Buffer.from(dataText, "base64url")), decipher.final()]).toString("utf8");
+}
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Encode(input: Buffer): string {
+  let bits = 0, value = 0, output = "";
+  for (const byte of input) {
+    value = (value << 8) | byte; bits += 8;
+    while (bits >= 5) { output += BASE32[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) output += BASE32[(value << (5 - bits)) & 31];
+  return output;
+}
+function base32Decode(input: string): Buffer {
+  let bits = 0, value = 0;
+  const out: number[] = [];
+  for (const char of input.replace(/=+$/g, "").toUpperCase()) {
+    const index = BASE32.indexOf(char);
+    if (index < 0) throw new Error("Invalid Base32 secret");
+    value = (value << 5) | index; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return Buffer.from(out);
+}
+function totp(secret: string, counter: number): string {
+  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(counter));
+  const digest = createHmac("sha1", base32Decode(secret)).update(msg).digest();
+  const offset = digest[digest.length - 1] & 15;
+  const binary = ((digest[offset] & 127) << 24) | ((digest[offset + 1] & 255) << 16) | ((digest[offset + 2] & 255) << 8) | (digest[offset + 3] & 255);
+  return String(binary % 1000000).padStart(6, "0");
+}
+function verifyTotp(secret: string, supplied: string): boolean {
+  if (!/^\d{6}$/.test(supplied)) return false;
+  const step = Math.floor(Date.now() / 30000);
+  for (let drift = -1; drift <= 1; drift++) {
+    const expected = Buffer.from(totp(secret, step + drift));
+    const actual = Buffer.from(supplied);
+    if (expected.length === actual.length && timingSafeEqual(expected, actual)) return true;
+  }
+  return false;
+}
+function codeHash(code: string): string {
+  return createHmac("sha256", encryptionKey()).update(code).digest("hex");
+}
+function issueCodes(): string[] {
+  return Array.from({ length: 10 }, () => randomBytes(5).toString("hex").toUpperCase());
+}
+function limited(map: Map<string, { count: number; resetAt: number }>, key: string, max = MAX_ATTEMPTS): number {
+  const now = Date.now();
+  const current = map.get(key);
+  if (!current || current.resetAt <= now) {
+    map.set(key, { count: 1, resetAt: now + WINDOW_MS });
+    return 0;
+  }
+  current.count += 1;
+  return current.count > max ? Math.ceil((current.resetAt - now) / 1000) : 0;
+}
+function requestIp(req: any): string {
+  return String(req.ip || req.socket?.remoteAddress || "unknown");
+}
+function requireSignedIn(req: any, res: any): boolean {
+  if (!req.session?.currentUser?.uid) { res.status(401).json({ error: "not_authenticated" }); return false; }
+  return true;
+}
 
 export default function mountUserEndpoints(router: Router) {
   router.get("/me", async (req, res) => {
     const user = req.session.currentUser;
     if (!user?.uid || !user?.username) return res.status(401).json({ error: "not_authenticated", message: "Please sign in with Pi" });
-    return res.status(200).json({ user: { uid: user.uid, username: user.username, roles: Array.isArray(user.roles) ? user.roles : [] } });
+    const record = await req.app.locals.userCollection.findOne({ uid: user.uid }, { projection: { twoFactorEnabled: 1 } });
+    return res.status(200).json({ user: { uid: user.uid, username: user.username, roles: Array.isArray(user.roles) ? user.roles : [] }, security: { twoFactorEnabled: Boolean(record?.twoFactorEnabled) } });
   });
 
   router.post("/signin", async (req, res) => {
-    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-    const ip = forwarded || req.socket.remoteAddress || "unknown";
-    const now = Date.now();
-    const attempt = signInAttempts.get(ip);
-    if (attempt && attempt.resetAt > now && attempt.count >= SIGNIN_MAX_ATTEMPTS) {
-      res.setHeader("Retry-After", String(Math.ceil((attempt.resetAt - now) / 1000)));
-      return res.status(429).json({ error: "too_many_attempts", message: "Too many sign-in attempts. Please wait 15 minutes." });
-    }
-    if (!attempt || attempt.resetAt <= now) signInAttempts.set(ip, { count: 1, resetAt: now + SIGNIN_WINDOW_MS });
-    else attempt.count += 1;
-
+    const ip = requestIp(req);
+    const retry = limited(signInAttempts, ip);
+    if (retry) { res.setHeader("Retry-After", String(retry)); return res.status(429).json({ error: "too_many_attempts" }); }
     const auth = req.body?.authResult;
-    const userCollection = req.app.locals.userCollection;
-    if (!auth?.accessToken || !auth?.user?.uid) return res.status(400).json({ error: "invalid_auth", message: "Missing Pi sign-in details" });
-    if (!userCollection) return res.status(503).json({ error: "service_unavailable", message: "Database not ready" });
-
-    let verifiedUser: any;
+    const users = req.app.locals.userCollection;
+    if (!auth?.accessToken || !auth?.user?.uid) return res.status(400).json({ error: "invalid_auth" });
+    if (!users) return res.status(503).json({ error: "service_unavailable" });
+    let verified: any;
     try {
       const response = await platformAPIClient.get("/v2/me", { headers: { Authorization: `Bearer ${auth.accessToken}` } });
-      verifiedUser = response.data;
+      verified = response.data;
     } catch {
-      console.warn("Pi access-token verification failed.");
-      return res.status(401).json({ error: "invalid_token", message: "Invalid access token" });
+      return res.status(401).json({ error: "invalid_token", message: "Pi sign-in could not be verified" });
     }
-    if (!verifiedUser?.uid || verifiedUser.uid !== auth.user.uid || !verifiedUser?.username) {
-      return res.status(401).json({ error: "identity_mismatch", message: "Pi account verification failed" });
-    }
-
-    const isAdmin = Boolean(env.admin_pi_username) && verifiedUser.username.toLowerCase() === env.admin_pi_username.toLowerCase();
+    if (!verified?.uid || verified.uid !== auth.user.uid || !verified?.username) return res.status(401).json({ error: "identity_mismatch" });
+    const isAdmin = Boolean(env.admin_pi_username) && verified.username.toLowerCase() === env.admin_pi_username.toLowerCase();
     const roles = isAdmin ? ["admin"] : [];
     try {
-      let currentUser = await userCollection.findOne({ uid: verifiedUser.uid });
-      if (currentUser) {
-        await userCollection.updateOne({ _id: currentUser._id }, { $set: { username: verifiedUser.username, roles }, $unset: { accessToken: "" } });
-        currentUser = await userCollection.findOne({ _id: currentUser._id });
+      let account = await users.findOne({ uid: verified.uid });
+      if (account) {
+        await users.updateOne({ _id: account._id }, { $set: { username: verified.username, roles }, $unset: { accessToken: "" } });
+        account = await users.findOne({ _id: account._id });
       } else {
-        const result = await userCollection.insertOne({ username: verifiedUser.username, uid: verifiedUser.uid, roles, createdAt: new Date() });
-        currentUser = await userCollection.findOne({ _id: result.insertedId });
+        const inserted = await users.insertOne({ username: verified.username, uid: verified.uid, roles, createdAt: new Date() });
+        account = await users.findOne({ _id: inserted.insertedId });
       }
-      if (!currentUser) return res.status(500).json({ error: "user_not_found", message: "Could not retrieve signed-in user" });
+      if (!account) return res.status(500).json({ error: "user_not_found" });
       await regenerateSession(req);
-      req.session.currentUser = publicUser(currentUser);
-      await new Promise<void>((resolve, reject) => req.session.save((error) => error ? reject(error) : resolve()));
+      if (account.twoFactorEnabled) {
+        req.session.pendingTwoFactor = { uid: account.uid, username: account.username, roles: account.roles || [], expiresAt: Date.now() + CHALLENGE_TTL_MS };
+        await saveSession(req);
+        return res.status(200).json({ requiresTwoFactor: true, message: "Authenticator verification required" });
+      }
+      req.session.currentUser = publicUser(account);
+      await saveSession(req);
       signInAttempts.delete(ip);
-      return res.status(200).json({ message: "User signed in", user: { uid: currentUser.uid, username: currentUser.username, roles: Array.isArray(currentUser.roles) ? currentUser.roles : [] } });
-    } catch {
-      console.error("Sign-in session or account update failed.");
-      return res.status(500).json({ error: "internal_error", message: "Failed to sign in" });
+      return res.status(200).json({ message: "User signed in", user: { uid: account.uid, username: account.username, roles: account.roles || [] } });
+    } catch (error) {
+      console.error("Sign-in account/session update failed:", error);
+      return res.status(500).json({ error: "internal_error" });
+    }
+  });
+
+  router.post("/2fa/challenge", async (req, res) => {
+    const pending = req.session.pendingTwoFactor;
+    if (!pending?.uid || pending.expiresAt < Date.now()) return res.status(401).json({ error: "challenge_expired" });
+    const retry = limited(challengeAttempts, requestIp(req) + ":" + pending.uid, 5);
+    if (retry) { res.setHeader("Retry-After", String(retry)); return res.status(429).json({ error: "too_many_attempts" }); }
+    try {
+      const users = req.app.locals.userCollection;
+      const account = await users.findOne({ uid: pending.uid, twoFactorEnabled: true });
+      if (!account) return res.status(401).json({ error: "two_factor_not_enabled" });
+      const supplied = String(req.body?.code || "").trim();
+      let valid = false;
+      if (/^\d{6}$/.test(supplied) && account.twoFactorSecret) valid = verifyTotp(decryptSecret(account.twoFactorSecret), supplied);
+      if (!valid && /^[A-F0-9]{10}$/i.test(supplied) && Array.isArray(account.twoFactorRecoveryHashes)) {
+        const hash = codeHash(supplied.toUpperCase());
+        const index = account.twoFactorRecoveryHashes.indexOf(hash);
+        if (index >= 0) {
+          account.twoFactorRecoveryHashes.splice(index, 1);
+          await users.updateOne({ _id: account._id }, { $set: { twoFactorRecoveryHashes: account.twoFactorRecoveryHashes } });
+          valid = true;
+        }
+      }
+      if (!valid) return res.status(401).json({ error: "invalid_two_factor_code" });
+      await regenerateSession(req);
+      req.session.currentUser = publicUser(account);
+      await saveSession(req);
+      challengeAttempts.delete(requestIp(req) + ":" + pending.uid);
+      return res.json({ verified: true, user: { uid: account.uid, username: account.username, roles: account.roles || [] } });
+    } catch (error) {
+      console.error("2FA challenge failed:", error);
+      return res.status(503).json({ error: "two_factor_unavailable", message: "2FA is not configured correctly on the server" });
+    }
+  });
+
+  router.post("/2fa/setup", async (req, res) => {
+    if (!requireSignedIn(req, res)) return;
+    try {
+      const secret = base32Encode(randomBytes(20));
+      const encrypted = encryptSecret(secret);
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      await req.app.locals.userCollection.updateOne({ uid: req.session.currentUser.uid }, { $set: { twoFactorPendingSecret: encrypted, twoFactorSetupExpiresAt: expiresAt } });
+      const label = encodeURIComponent(`GFAMOUS Mineral Market:${req.session.currentUser.username}`);
+      const issuer = encodeURIComponent("GFAMOUS Mineral Market");
+      const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
+      return res.json({ secret, otpauthUrl, expiresInSeconds: 600 });
+    } catch (error) {
+      console.error("2FA setup unavailable:", error);
+      return res.status(503).json({ error: "two_factor_unavailable", message: "Set TOTP_ENCRYPTION_KEY on the backend first" });
+    }
+  });
+
+  router.post("/2fa/enable", async (req, res) => {
+    if (!requireSignedIn(req, res)) return;
+    try {
+      const users = req.app.locals.userCollection;
+      const account = await users.findOne({ uid: req.session.currentUser.uid });
+      if (!account?.twoFactorPendingSecret || !account.twoFactorSetupExpiresAt || new Date(account.twoFactorSetupExpiresAt).getTime() < Date.now()) return res.status(400).json({ error: "setup_expired" });
+      const secret = decryptSecret(account.twoFactorPendingSecret);
+      if (!verifyTotp(secret, String(req.body?.code || ""))) return res.status(401).json({ error: "invalid_authenticator_code" });
+      const recoveryCodes = issueCodes();
+      await users.updateOne({ _id: account._id }, { $set: { twoFactorEnabled: true, twoFactorSecret: account.twoFactorPendingSecret, twoFactorRecoveryHashes: recoveryCodes.map(codeHash), twoFactorEnabledAt: new Date() }, $unset: { twoFactorPendingSecret: "", twoFactorSetupExpiresAt: "" } });
+      return res.json({ enabled: true, recoveryCodes, warning: "Save these recovery codes offline. They are shown only once." });
+    } catch (error) {
+      console.error("2FA enable failed:", error);
+      return res.status(503).json({ error: "two_factor_unavailable" });
+    }
+  });
+
+  router.post("/2fa/disable", async (req, res) => {
+    if (!requireSignedIn(req, res)) return;
+    try {
+      const users = req.app.locals.userCollection;
+      const account = await users.findOne({ uid: req.session.currentUser.uid, twoFactorEnabled: true });
+      if (!account?.twoFactorSecret || !verifyTotp(decryptSecret(account.twoFactorSecret), String(req.body?.code || ""))) return res.status(401).json({ error: "invalid_authenticator_code" });
+      await users.updateOne({ _id: account._id }, { $set: { twoFactorEnabled: false }, $unset: { twoFactorSecret: "", twoFactorRecoveryHashes: "", twoFactorEnabledAt: "" } });
+      return res.json({ disabled: true });
+    } catch (error) {
+      console.error("2FA disable failed:", error);
+      return res.status(503).json({ error: "two_factor_unavailable" });
     }
   });
 
   router.post("/signout", async (req, res) => {
     req.session.destroy((error) => {
-      if (error) return res.status(500).json({ error: "signout_failed", message: "Could not end session" });
+      if (error) return res.status(500).json({ error: "signout_failed" });
       res.clearCookie("connect.sid", { httpOnly: true, secure: true, sameSite: "none", path: "/" });
       return res.status(200).json({ message: "User signed out" });
     });
