@@ -1,5 +1,7 @@
 import { Router } from "express";
 import platformAPIClient from "../services/platformAPIClient";
+import { randomBytes } from "crypto";
+import { writeSecurityEvent } from "../services/auditLog";
 import "../types/session";
 
 export default function mountPaymentsEndpoints(router: Router) {
@@ -28,9 +30,28 @@ export default function mountPaymentsEndpoints(router: Router) {
       }
       if (order.paymentStatus === "paid" && order.transactionId === txid) return res.status(200).json({ message: "Payment already completed" });
 
+      if (serverPayment?.transaction?.verified !== true) return res.status(400).json({ error: "payment_not_verified" });
       await platformAPIClient.post(`/v2/payments/${encodeURIComponent(paymentId)}/complete`, { txid });
       await orders.updateOne({ _id: order._id, piPaymentId: paymentId }, { $set: { paymentStatus: "paid", transactionId: txid, paidAt: new Date(), updatedAt: new Date() } });
-      return res.status(200).json({ message: "Incomplete marketplace payment completed" });
+      const receipts = req.app.locals.paymentReceiptCollection;
+      const existing = await receipts.findOne({ orderId: String(order._id) });
+      if (!existing) {
+        const receipt = {
+          receiptNumber: `GFM-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(4).toString("hex").toUpperCase()}`,
+          orderId: String(order._id), paymentId, transactionId: txid,
+          buyerUid: order.buyerUid, sellerUid: order.sellerUid,
+          buyerUsername: order.buyerUsername || "", sellerUsername: order.sellerUsername || "",
+          mineralType: order.listingSnapshot?.mineralType || "Mineral",
+          location: order.listingSnapshot?.location || "",
+          weight: order.listingSnapshot?.weight ?? null,
+          weightUnit: order.listingSnapshot?.weightUnit || "",
+          amountPi: Number(order.listingSnapshot?.price), currency: "PI",
+          status: "PAID_VERIFIED", issuedAt: new Date()
+        };
+        await receipts.updateOne({ orderId: String(order._id) }, { $setOnInsert: receipt }, { upsert: true });
+        await writeSecurityEvent(req, "payment_receipt_issued", order.buyerUid, { orderId: String(order._id), receiptNumber: receipt.receiptNumber, transactionId: txid });
+      }
+      return res.status(200).json({ message: "Incomplete marketplace payment completed", receipt: await receipts.findOne({ orderId: String(order._id) }) });
     } catch (err: any) {
       console.error("Error handling incomplete marketplace payment:", err?.response?.data || err?.message || err);
       return res.status(502).json({ error: "payment_completion_failed", message: "Pi has not confirmed payment completion" });
