@@ -36,7 +36,11 @@ export default function OrdersPage() {
     setLoadingOrders(true);
     try {
       const response = await axiosClient.get("/marketplace-orders/mine");
-      setOrders(Array.isArray(response.data?.orders) ? response.data.orders : []);
+      const nextOrders = Array.isArray(response.data?.orders) ? response.data.orders : [];
+      setOrders(nextOrders);
+      setSelected((current) => current
+        ? nextOrders.find((order: Order) => order._id === current._id) || current
+        : current);
     } catch (e: any) { setError(e?.response?.data?.error || "Failed to load chats"); }
     finally { setLoadingOrders(false); }
   }, [isAuthenticated]);
